@@ -1,0 +1,9 @@
+# Generic GH-600 Domain 4 lint signal: detekt default rules (buildUponDefaultConfig = true),
+# hardened with warningsAsErrors so the quality gate actually fails on any finding.
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: true
+  excludes: ""

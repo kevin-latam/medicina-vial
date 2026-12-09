@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Medicina" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Medicina.Launcher" parent="Theme.Medicina">
+        <item name="android:windowBackground">#FFCB7E</item>
+    </style>
+</resources>

@@ -1,0 +1,88 @@
+name: Quality Gate (reusable)
+
+# Reusable GH-600 Domain 4 evaluation gate. Call it from any repository:
+#
+#   jobs:
+#     quality-gate:
+#       uses: <owner>/<repo>/.github/workflows/quality-gate.yml@<ref>
+#       with:
+#         medicina_lint: ./gradlew ktlintCheck
+#         medicina_scan: ./gradlew detekt
+#         medicina_fail_on_error: true
+#
+# The gate is tool-agnostic: pass whatever commands your project uses. When a command is omitted the
+# corresponding gate is reported as "skipped" so the workflow never fails purely because a tool is
+# not wired up yet.
+
+on:
+  workflow_call:
+    inputs:
+      medicina_lint:
+        description: Command that runs the project's lint / static analysis (empty to skip).
+        required: false
+        type: string
+        default: ""
+      medicina_scan:
+        description: Command that runs a code/security scan (empty to skip).
+        required: false
+        type: string
+        default: ""
+      medicina_setup:
+        description: Optional setup command run once before the gates (e.g. `npm ci`, `./gradlew --version`).
+        required: false
+        type: string
+        default: ""
+      medicina_fail_on_error:
+        description: Fail the job when a configured gate exits non-zero.
+        required: false
+        type: boolean
+        default: false
+      medicina_setup_java:
+        description: Set up Temurin JDK 21 before running the gates.
+        required: false
+        type: boolean
+        default: false
+      medicina_comment:
+        description: Post the evidence report as a PR comment (pull_request events only).
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # Only needed when medicina_comment is true; required for `gh pr comment`.
+  pull-requests: write
+
+jobs:
+  evaluate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        if: ${{ inputs.medicina_setup_java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        if: ${{ inputs.medicina_setup_java }}
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Project setup
+        if: ${{ inputs.medicina_setup != '' }}
+        run: ${{ inputs.medicina_setup }}
+
+      - name: Evaluate
+        id: evaluate
+        uses: ./.github/actions/evaluate
+        with:
+          medicina_lint: ${{ inputs.medicina_lint }}
+          medicina_scan: ${{ inputs.medicina_scan }}
+          medicina_fail_on_error: ${{ inputs.medicina_fail_on_error }}
+          medicina_comment: ${{ inputs.medicina_comment }}

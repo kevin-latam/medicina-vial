@@ -1,0 +1,75 @@
+# .gitignore for medicina
+
+# --- OS ---
+.DS_Store
+
+# --- Gradle / Build ---
+.gradle/
+**/build/
+/build/
+output.json
+
+# --- Android / Native ---
+/local.properties
+/.cxx/
+/.externalNativeBuild/
+app/build/
+*.apk
+*.ap_*
+*.dex
+*.class
+
+# --- Kotlin / IDE caches ---
+.kotlin/
+
+# --- Keystores / Signing ---
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+
+# --- IDEs / Editors ---
+.idea/
+*.iml
+.vscode/
+
+# --- Node / JS ---
+node_modules/
+package-lock.json
+.npm/
+.vercel/
+.vercelignore
+
+# --- Test / Debug / Reports ---
+captures/
+# Android test results
+*.ec
+*.hprof
+
+# --- Misc / Temporary ---
+*.log
+*.orig
+*.bak
+*.txt
+
+# --- Project-specific ---
+/amethyst
+/pocAndroidbak*
+/test
+/ai
+/events
+/deduplication
+/state
+/nostr_TODO.md
+/nostr_reference
+*.scp
+/TODO.md
+/ref
+/reference
+/screenshots
+scp
+/temp
+/raw_assets
+*.har
+# End of file
+

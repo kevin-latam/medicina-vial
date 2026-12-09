@@ -1,0 +1,156 @@
+name: Build and Deploy KMP Wasm to Vercel
+
+on:
+  push:
+    branches:
+      - master
+      - WIP
+      - "feat/**"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+permissions:
+  contents: read
+
+concurrency:
+  # Scope by event name so the push run (preview deploy) and the pull_request
+  # run (required checks) never cancel each other. Within one event, rapid
+  # successive pushes to the same ref still cancel older runs.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test-wasm:
+    name: build-and-test-wasm
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Run Wasm tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: ./gradlew :shared:wasmJsBrowserTest --no-daemon
+
+      - name: Build production Wasm distribution
+        run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon
+
+      - name: Add Vercel configuration to output
+        run: cp vercel.json composeApp/build/dist/wasmJs/productionExecutable/vercel.json
+
+      - name: Upload Wasm production artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-dist
+          path: composeApp/build/dist/wasmJs/productionExecutable
+          if-no-files-found: error
+
+  deploy-preview:
+    name: deploy-preview
+    needs: build-and-test-wasm
+    # Deploy previews from pushes (any feat/WIP branch), including branches with
+    # no pull request yet. The pull_request run only repeats the required checks.
+    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Wasm artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-dist
+          path: composeApp/build/dist/wasmJs/productionExecutable
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Clean stale Vercel preview output
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        run: rm -rf .vercel
+
+      - name: Pull Vercel preview settings
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      - name: Build Vercel preview artifact
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel build --token="$VERCEL_TOKEN"
+
+      - name: Deploy preview
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel deploy --prebuilt --token="$VERCEL_TOKEN"
+
+  deploy-production:
+    name: deploy-production
+    needs: build-and-test-wasm
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+
+    steps:
+      - name: Download Wasm artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-dist
+          path: composeApp/build/dist/wasmJs/productionExecutable
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Clean stale Vercel production output
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        run: rm -rf .vercel
+
+      - name: Pull Vercel production settings
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build Vercel production artifact
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy production
+        working-directory: composeApp/build/dist/wasmJs/productionExecutable
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

@@ -1,0 +1,57 @@
+name: CodeQL
+
+# GH-600 Domain 4 "code scanning" signal. Findings appear under Security > Code scanning and as
+# sarif artifacts. Not part of the required status checks, so a scan warning never blocks a merge on
+# its own — reviewers decide, per the Domain 4 guidance not to suppress alerts without validation.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # Kotlin is only analyzed when the project is built, so use autobuild (build-mode: none
+          # would silently skip every Kotlin file). Projects with a custom build can switch to
+          # `build-mode: manual` plus explicit build steps.
+          build-mode: autobuild
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

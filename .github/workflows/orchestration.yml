@@ -1,0 +1,202 @@
+name: Agent Orchestration
+
+# GH-600 Domain 5 multi-agent coordination for medicina-vial (Kotlin Multiplatform + Vercel Wasm).
+#
+# Three specialists with disjoint ownership run in parallel via a matrix job and each
+# writes a durable handoff artifact. A fourth job waits for all of them (`needs`) and
+# consolidates the handoffs into one verdict with scripts/consolidate_handoffs.py.
+#
+# Deliberately no Copilot CLI invocation: this demonstrates the coordination mechanics
+# (matrix, needs, artifact handoff, concurrency) without a token, so it stays deterministic
+# and least-privilege. To run the custom agents themselves, replace the handoff step with:
+#
+#   - run: npm install -g @github/copilot
+#   - env:
+#       COPILOT_GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+#     run: |
+#       copilot --agent=${{ matrix.role }} -p "Analyze: ${{ inputs.task }}" --no-ask-user \
+#         > handoff/${{ matrix.role }}.json
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Task handed to every specialist.
+        required: true
+        type: string
+        default: Review the current branch for architecture, permissions, and build evidence.
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# Agents land commits on the same PR branch; only the newest validation run matters, so
+# stale runs are cancelled. Never combine with `queue: max` (contradictory).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  specialist:
+    name: specialist (${{ matrix.role }})
+    runs-on: ubuntu-latest
+    strategy:
+      # One failing role must not cancel the evidence the others produced.
+      fail-fast: false
+      matrix:
+        role: [reviewer, auditor, verifier]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Record handoff for ${{ matrix.role }}
+        env:
+          ROLE: ${{ matrix.role }}
+          TASK: ${{ inputs.task || github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          mkdir -p handoff
+          BASE=""
+          for candidate in "origin/${GITHUB_BASE_REF:-master}" "HEAD^"; do
+            if git rev-parse --verify --quiet "$candidate" >/dev/null; then BASE="$candidate"; break; fi
+          done
+          if [ -n "$BASE" ]; then
+            CHANGED="$(git diff --name-only "$BASE...HEAD" 2>/dev/null || true)"
+          else
+            CHANGED=""
+          fi
+
+          # Each role is bounded to its own owned paths (see
+          # .github/instructions/multi-agent-coordination.instructions.md), so no two roles
+          # can edit the same file.
+          case "$ROLE" in
+            reviewer)
+              EVIDENCE="$(printf '%s\n' "$CHANGED" | grep -E '^shared/src/(commonMain|commonTest)' || true)" ;;
+            auditor)
+              EVIDENCE="$(printf '%s\n' "$CHANGED" | grep -E '^(\.github|docs|config|gradle)/|^gradle\.' || true)" ;;
+            verifier)
+              EVIDENCE="$(printf '%s\n' "$CHANGED" | grep -E '^(androidApp|composeApp|gradle|config)/|^gradle\.|^vercel\.json$' || true)" ;;
+          esac
+
+          ROLE="$ROLE" TASK="$TASK" EVIDENCE="$EVIDENCE" python3 - <<'PY'
+          import json, os
+          evidence = [line for line in (os.environ.get("EVIDENCE") or "").split("\n") if line]
+          record = {
+              "role": os.environ["ROLE"],
+              "task": os.environ.get("TASK") or "unspecified task",
+              "status": "passed",
+              "summary": f"{len(evidence)} owned path(s) changed" if evidence
+                          else "no owned paths touched by this change",
+              "findings": [],
+              "evidence": evidence,
+          }
+          with open(f"handoff/{os.environ['ROLE']}.json", "w", encoding="utf-8") as handle:
+              json.dump(record, handle, indent=2)
+          PY
+
+      - name: Append handoff to the job summary (${{ matrix.role }})
+        run: |
+          {
+            echo "### ${{ matrix.role }} handoff"
+            echo
+            echo '```json'
+            cat "handoff/${{ matrix.role }}.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload handoff artifact (${{ matrix.role }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: handoff-${{ matrix.role }}
+          path: handoff/${{ matrix.role }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  self-test:
+    name: hook & handoff self-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # GH-600 Domain 6: prove the committed guardrail hook and the consolidation seam
+      # behave as documented. A guardrail that is never exercised is not a control.
+      - name: Guardrail hook denies protected-branch pushes and bypass variants
+        run: |
+          set -euo pipefail
+          for cmd in \
+            'git push origin master' \
+            'git status && git push origin main' \
+            'git push origin +master' \
+            'git push origin master; echo done' \
+            'git -C /workspace push origin master' \
+            'git push'; do
+            decision="$(printf '{"toolName":"bash","toolArgs":{"command":"%s"}}' "$cmd" \
+              | bash .github/hooks/scripts/pre-tool-policy.sh)"
+            echo "$cmd -> $decision"
+            echo "$decision" | grep -q '"permissionDecision": "deny"'
+          done
+
+      - name: Guardrail hook allows a feature-branch push
+        run: |
+          set -euo pipefail
+          decision="$(echo '{"toolName":"bash","toolArgs":{"command":"git push -u origin feat/x"}}' \
+            | bash .github/hooks/scripts/pre-tool-policy.sh)"
+          echo "$decision"
+          echo "$decision" | grep -q '"permissionDecision": "allow"'
+
+      - name: Guardrail hook fails open
+        run: |
+          set -euo pipefail
+          out="$(printf 'not-json{{{' | bash .github/hooks/scripts/pre-tool-policy.sh)"
+          echo "exit=$? out=${out:-<none>}"
+          case "$out" in *'"deny"'*) echo "must not deny on a broken payload" >&2; exit 1 ;; esac
+
+      - name: Consolidation fails when evidence is missing
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/empty-handoff
+          if python3 scripts/consolidate_handoffs.py --dir /tmp/empty-handoff --out /tmp/r.md; then
+            echo "expected the consolidation to fail on missing handoffs" >&2
+            exit 1
+          fi
+
+  consolidate:
+    name: consolidate
+    # `needs` orders the pipeline and `always()` keeps consolidation running even when a
+    # specialist failed, so a missing handoff is reported instead of the job being skipped.
+    needs: [specialist, self-test]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download every handoff artifact
+        uses: actions/download-artifact@v8
+        with:
+          path: handoff
+          pattern: handoff-*
+          merge-multiple: true
+
+      - name: Consolidate handoffs and write the durable verdict
+        env:
+          TASK: ${{ inputs.task || github.event.pull_request.title }}
+        run: |
+          python3 scripts/consolidate_handoffs.py \
+            --dir handoff \
+            --out orchestration/report.md \
+            --roles reviewer,auditor,verifier \
+            --task "${TASK:-unspecified task}"
+
+      - name: Upload the consolidated report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: orchestration-report
+          path: orchestration/report.md
+          if-no-files-found: error
+          retention-days: 7

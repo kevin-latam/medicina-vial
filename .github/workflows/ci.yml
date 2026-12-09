@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Build Android App
+        run: ./gradlew :androidApp:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      - name: Lint & Test Android App
+        run: ./gradlew :androidApp:lintDebug :androidApp:testDebugUnitTest --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      - name: Build Shared Module (Wasm & JVM)
+        run: ./gradlew :shared:assemble --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      - name: Build Web App (Wasm)
+        run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      - name: Run Tests (JVM & Android)
+        run: ./gradlew :shared:jvmTest :shared:testDebugUnitTest --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      - name: Run Tests (Wasm)
+        run: |
+          export CHROME_BIN=$(which google-chrome || which chromium-browser || which chromium)
+          ./gradlew :shared:wasmJsBrowserTest --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+      # GH-600 Domain 4 "workflow artifacts" signal: capture JVM, Android, and Wasm test evidence
+      # after all test suites run, and fail loudly if expected reports are missing.
+      - name: Upload test evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            shared/build/reports/tests
+            shared/build/test-results
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-compile:
+    name: ios-compile
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Compile Shared iOS Target
+        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+
+  quality-gate:
+    name: quality-gate
+    # A called reusable workflow cannot exceed the caller's token permissions, so grant
+    # pull-requests: write here for the PR-comment signal (otherwise it is capped and no-ops).
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/quality-gate.yml
+    with:
+      # GH-600 Domain 4 lint signal: detekt + Compose rules across all Kotlin modules.
+      medicina_lint: ./gradlew :shared:detekt :androidApp:detekt :composeApp:detekt --no-daemon --max-workers=2
+      # The gate enforces: any finding not in the baseline fails the job.
+      medicina_fail_on_error: true
+      medicina_setup_java: true
+      # Surface the evidence report on the PR (Domain 4 PR-comment signal).
+      medicina_comment: true
+

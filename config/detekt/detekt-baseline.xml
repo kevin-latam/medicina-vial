@@ -1,0 +1,265 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val base_per_capita_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val country_code: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val country_name_es: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val invoice_id: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val invoice_number: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val line_items: List&lt;InvoiceLineItemDto&gt;</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val monthly_installment_40_years_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$CreateInvoiceDto$val total_payable_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$InvoiceLineItemDto$val amount_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$InvoiceLineItemDto$val description_es: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$InvoiceLineItemDto$val percentage_change: Int</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val base_per_capita_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val country_code: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val country_name_es: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val invoice_id: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val invoice_number: String</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val line_items: List&lt;InvoiceLineItemDto&gt;</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val monthly_installment_40_years_usd: Double</ID>
+    <ID>ConstructorParameterNaming:InvoiceDto.kt$SavedInvoiceDto$val total_payable_usd: Double</ID>
+    <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val access_token: String? = null</ID>
+    <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val error_description: String? = null</ID>
+    <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val refresh_token: String? = null</ID>
+    <ID>ConstructorParameterNaming:SupabaseInvoiceRepository.kt$SupabaseInvoiceRepository.ExistingInvoiceIdDto$val invoice_id: String</ID>
+    <ID>CyclomaticComplexMethod:App.kt$@Composable private fun AppContent( modifier: Modifier = Modifier, viewModel: DebtQuizViewModel = koinViewModel(), authViewModel: AuthViewModel = koinViewModel(), invoiceViewModel: InvoiceReceiptViewModel = koinViewModel(), )</ID>
+    <ID>CyclomaticComplexMethod:IntroScreen.kt$@Composable fun IntroScreen( onStartQuiz: () -&gt; Unit, modifier: Modifier = Modifier, savedInvoice: DebtInvoice? = null, onOpenSavedInvoice: ((DebtInvoice) -&gt; Unit)? = null, onDisputeInvoice: (() -&gt; Unit)? = null, onDismissSavedInvoice: (() -&gt; Unit)? = null, showSavedInvoiceCard: Boolean = savedInvoice != null, isPrimaryActionLoading: Boolean = false, )</ID>
+    <ID>CyclomaticComplexMethod:InvoiceReceiptScreen.kt$@Composable fun InvoiceReceiptScreen( invoice: DebtInvoice, accessToken: String?, saveState: InvoiceSaveState, onSaveInvoice: (DebtInvoice, String?) -&gt; Unit, onReset: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:App.kt$@Composable fun App(modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:App.kt$@Composable private fun AppContent( modifier: Modifier = Modifier, viewModel: DebtQuizViewModel = koinViewModel(), authViewModel: AuthViewModel = koinViewModel(), invoiceViewModel: InvoiceReceiptViewModel = koinViewModel(), )</ID>
+    <ID>FunctionNaming:AuthScreen.kt$@Composable fun AuthScreen( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:CalculatingScreen.kt$@Composable fun CalculatingScreen( statusMessageEs: String, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:IntroScreen.kt$@Composable fun IntroScreen( onStartQuiz: () -&gt; Unit, modifier: Modifier = Modifier, savedInvoice: DebtInvoice? = null, onOpenSavedInvoice: ((DebtInvoice) -&gt; Unit)? = null, onDisputeInvoice: (() -&gt; Unit)? = null, onDismissSavedInvoice: (() -&gt; Unit)? = null, showSavedInvoiceCard: Boolean = savedInvoice != null, isPrimaryActionLoading: Boolean = false, )</ID>
+    <ID>FunctionNaming:InvoiceReceiptScreen.kt$@Composable fun InvoiceReceiptScreen( invoice: DebtInvoice, accessToken: String?, saveState: InvoiceSaveState, onSaveInvoice: (DebtInvoice, String?) -&gt; Unit, onReset: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:MainViewController.kt$fun MainViewController(): UIViewController</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable fun QuizStepperScreen( uiState: DebtQuizUiState, stepIndex: Int, onSelectCountry: (CountryDebtProfile) -&gt; Unit, onUpdateBirthYear: (Int) -&gt; Unit, onSelectChildren: (ChildrenBracket) -&gt; Unit, onSelectSector: (WorkSector) -&gt; Unit, onSelectStealthOption: (StealthOption) -&gt; Unit, onNext: () -&gt; Unit, onBack: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun ColumnScope.BirthYearStep( birthYear: Int, onUpdateBirthYear: (Int) -&gt; Unit )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun ColumnScope.ChildrenStep( selected: ChildrenBracket, onSelect: (ChildrenBracket) -&gt; Unit )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun ColumnScope.CountryStep( countries: List&lt;CountryDebtProfile&gt;, selected: CountryDebtProfile, onSelect: (CountryDebtProfile) -&gt; Unit )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun ColumnScope.StealthQuestionStep( questionEs: String, options: List&lt;StealthOption&gt;, selected: StealthOption?, onSelect: (StealthOption) -&gt; Unit )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun ColumnScope.WorkSectorStep( selected: WorkSector, onSelect: (WorkSector) -&gt; Unit )</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun CountryBadge(countryCode: String)</ID>
+    <ID>FunctionNaming:QuizStepperScreen.kt$@Composable private fun SelectableOptionCard( title: String, subtitle: String?, selected: Boolean, onClick: () -&gt; Unit, leadingContent: (@Composable () -&gt; Unit)? = null )</ID>
+    <ID>FunctionNaming:Theme.android.kt$@Composable actual fun SystemBarColoring()</ID>
+    <ID>FunctionNaming:Theme.ios.kt$@Composable actual fun SystemBarColoring()</ID>
+    <ID>FunctionNaming:Theme.jvm.kt$@Composable actual fun SystemBarColoring()</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable expect fun SystemBarColoring()</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable fun AppTheme( content: @Composable () -&gt; Unit )</ID>
+    <ID>FunctionNaming:Theme.wasmJs.kt$@Composable actual fun SystemBarColoring()</ID>
+    <ID>LongMethod:App.kt$@Composable private fun AppContent( modifier: Modifier = Modifier, viewModel: DebtQuizViewModel = koinViewModel(), authViewModel: AuthViewModel = koinViewModel(), invoiceViewModel: InvoiceReceiptViewModel = koinViewModel(), )</ID>
+    <ID>LongMethod:AuthScreen.kt$@Composable fun AuthScreen( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:IntroScreen.kt$@Composable fun IntroScreen( onStartQuiz: () -&gt; Unit, modifier: Modifier = Modifier, savedInvoice: DebtInvoice? = null, onOpenSavedInvoice: ((DebtInvoice) -&gt; Unit)? = null, onDisputeInvoice: (() -&gt; Unit)? = null, onDismissSavedInvoice: (() -&gt; Unit)? = null, showSavedInvoiceCard: Boolean = savedInvoice != null, isPrimaryActionLoading: Boolean = false, )</ID>
+    <ID>LongMethod:InvoiceReceiptScreen.kt$@Composable fun InvoiceReceiptScreen( invoice: DebtInvoice, accessToken: String?, saveState: InvoiceSaveState, onSaveInvoice: (DebtInvoice, String?) -&gt; Unit, onReset: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:QuizStepperScreen.kt$@Composable private fun ColumnScope.BirthYearStep( birthYear: Int, onUpdateBirthYear: (Int) -&gt; Unit )</ID>
+    <ID>LongParameterList:AuthScreen.kt$( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:IntroScreen.kt$( onStartQuiz: () -&gt; Unit, modifier: Modifier = Modifier, savedInvoice: DebtInvoice? = null, onOpenSavedInvoice: ((DebtInvoice) -&gt; Unit)? = null, onDisputeInvoice: (() -&gt; Unit)? = null, onDismissSavedInvoice: (() -&gt; Unit)? = null, showSavedInvoiceCard: Boolean = savedInvoice != null, isPrimaryActionLoading: Boolean = false, )</ID>
+    <ID>LongParameterList:InvoiceReceiptScreen.kt$( invoice: DebtInvoice, accessToken: String?, saveState: InvoiceSaveState, onSaveInvoice: (DebtInvoice, String?) -&gt; Unit, onReset: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:QuizStepperScreen.kt$( uiState: DebtQuizUiState, stepIndex: Int, onSelectCountry: (CountryDebtProfile) -&gt; Unit, onUpdateBirthYear: (Int) -&gt; Unit, onSelectChildren: (ChildrenBracket) -&gt; Unit, onSelectSector: (WorkSector) -&gt; Unit, onSelectStealthOption: (StealthOption) -&gt; Unit, onNext: () -&gt; Unit, onBack: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>MagicNumber:App.kt$0.6f</ID>
+    <ID>MagicNumber:App.kt$0xFF0284C7</ID>
+    <ID>MagicNumber:App.kt$0xFFBAE6FD</ID>
+    <ID>MagicNumber:App.kt$0xFFE0F2FE</ID>
+    <ID>MagicNumber:App.kt$100</ID>
+    <ID>MagicNumber:App.kt$16</ID>
+    <ID>MagicNumber:App.kt$3</ID>
+    <ID>MagicNumber:App.kt$90_000</ID>
+    <ID>MagicNumber:AuthScreen.kt$0xFF1F1F1F</ID>
+    <ID>MagicNumber:AuthScreen.kt$0xFF24292F</ID>
+    <ID>MagicNumber:AuthScreen.kt$0xFF747775</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$0.10</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$0.15</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$0xff</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$1000</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$16</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$25</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$32</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$55</ID>
+    <ID>MagicNumber:CalculateDebtInvoiceUseCase.kt$CalculateDebtInvoiceUseCase$9999</ID>
+    <ID>MagicNumber:Color.kt$0xFF121417</ID>
+    <ID>MagicNumber:Color.kt$0xFF1B668D</ID>
+    <ID>MagicNumber:Color.kt$0xFF2E7D32</ID>
+    <ID>MagicNumber:Color.kt$0xFF38A2D1</ID>
+    <ID>MagicNumber:Color.kt$0xFF5A5850</ID>
+    <ID>MagicNumber:Color.kt$0xFFCBEAF8</ID>
+    <ID>MagicNumber:Color.kt$0xFFD92B2B</ID>
+    <ID>MagicNumber:Color.kt$0xFFE5F4FB</ID>
+    <ID>MagicNumber:Color.kt$0xFFF2ECCE</ID>
+    <ID>MagicNumber:CurrencyFormat.kt$100</ID>
+    <ID>MagicNumber:CurrencyFormat.kt$100.0</ID>
+    <ID>MagicNumber:CurrencyFormat.kt$3</ID>
+    <ID>MagicNumber:DebtQuizViewModel.kt$DebtQuizViewModel$1930</ID>
+    <ID>MagicNumber:DebtQuizViewModel.kt$DebtQuizViewModel$2025</ID>
+    <ID>MagicNumber:DebtQuizViewModel.kt$DebtQuizViewModel$50</ID>
+    <ID>MagicNumber:DebtQuizViewModel.kt$DebtQuizViewModel$600</ID>
+    <ID>MagicNumber:DebtQuizViewModel.kt$DebtQuizViewModel$700</ID>
+    <ID>MagicNumber:DummyQuizActivityData.kt$DummyQuizActivityData$100.0</ID>
+    <ID>MagicNumber:DummyQuizActivityData.kt$DummyQuizActivityData$23400</ID>
+    <ID>MagicNumber:DummyQuizActivityData.kt$DummyQuizActivityData$7</ID>
+    <ID>MagicNumber:DummyQuizActivityData.kt$DummyQuizActivityData$833488</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.MEMORY_STATE$7</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.MODEL_CHOICE$8</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.REPO_STATE$6</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.SETUP_ENVIRONMENT$4</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.TOOL_SCOPE$3</ID>
+    <ID>MagicNumber:EvaluationModels.kt$TuningLever.WORKFLOW$5</ID>
+    <ID>MagicNumber:IntroScreen.kt$1792f</ID>
+    <ID>MagicNumber:IntroScreen.kt$180f</ID>
+    <ID>MagicNumber:IntroScreen.kt$592f</ID>
+    <ID>MagicNumber:LocalDebtDataRepositoryImpl.kt$LocalDebtDataRepositoryImpl$6500</ID>
+    <ID>MagicNumber:QuizStepperScreen.kt$2026</ID>
+    <ID>MagicNumber:QuizStepperScreen.kt$3</ID>
+    <ID>MaxLineLength:App.kt$text = account.email.firstOrNull()?.uppercase() ?: "U"</ID>
+    <ID>MaxLineLength:AuthBrowser.android.kt$actual fun saveAccountSession(account: SavedAccount): AccountStoreState</ID>
+    <ID>MaxLineLength:AuthBrowser.ios.kt$actual fun saveAccountSession(account: SavedAccount): AccountStoreState</ID>
+    <ID>MaxLineLength:AuthBrowser.jvm.kt$actual fun saveAccountSession(account: SavedAccount): AccountStoreState</ID>
+    <ID>MaxLineLength:AuthScreen.kt$text = if (isSignUpMode) "¿Ya tienes cuenta? Iniciar sesión" else "¿No tienes cuenta? Crear cuenta"</ID>
+    <ID>MaxLineLength:DebtQuizViewModel.kt$DebtQuizViewModel$_uiState.update { it.copy(step = QuizScreenStep.Calculating("Calculando intereses moratorios acumulados...")) }</ID>
+    <ID>MaxLineLength:IntroScreen.kt$Row</ID>
+    <ID>MaxLineLength:IntroScreen.kt$Text("${formatUsd(savedInvoice.totalPayableUsd)} USD", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, color = StampRed, textAlign = TextAlign.Right, softWrap = false)</ID>
+    <ID>MaxLineLength:IntroScreen.kt$Text("MEDICINA.LAT • NOTIFICACIÓN FISCAL", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = HeroInk, textAlign = TextAlign.Center)</ID>
+    <ID>MaxLineLength:IntroScreen.kt$Text("N.º ${savedInvoice.invoiceNumber}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = InkMuted, textAlign = TextAlign.Center)</ID>
+    <ID>MaxLineLength:IntroScreen.kt$Text("TOTAL A PAGAR", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, color = HeroInk, textAlign = TextAlign.Left)</ID>
+    <ID>MaxLineLength:IntroScreen.kt$androidx.compose.material3.Button(onClick = { onOpenSavedInvoice?.invoke(savedInvoice) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(10.dp), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = HeroInk, contentColor = HeroCream)) { Text("Pagar", fontWeight = FontWeight.Bold) }</ID>
+    <ID>MaxLineLength:IntroScreen.kt$androidx.compose.material3.OutlinedButton(onClick = { onDisputeInvoice?.invoke() }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(10.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = HeroInk), border = BorderStroke(1.dp, HeroInk)) { Text("Disputar", fontWeight = FontWeight.Bold) }</ID>
+    <ID>MaxLineLength:IntroScreen.kt$text = "La deuda externa no se paga sola. Su cuota en menos de 60 segundos y descubra cuánto le toca aportar para sacar al país adelante."</ID>
+    <ID>MaxLineLength:InvoiceReceiptScreen.kt$InvoiceSaveState.Saved -&gt; Text("Factura guardada en tu cuenta", style = MaterialTheme.typography.bodySmall, color = DiscountGreen, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)</ID>
+    <ID>MaxLineLength:InvoiceReceiptScreen.kt$InvoiceSaveState.Saving -&gt; Text("Guardando factura en tu cuenta…", style = MaterialTheme.typography.bodySmall, color = InkMuted, textAlign = TextAlign.Center)</ID>
+    <ID>MaxLineLength:InvoiceReceiptScreen.kt$is InvoiceSaveState.Error -&gt; Text((saveState as InvoiceSaveState.Error).message, style = MaterialTheme.typography.bodySmall, color = StampRed, textAlign = TextAlign.Center)</ID>
+    <ID>MaxLineLength:InvoiceReceiptScreen.kt$text = "Plan de financiamiento a 40 años (480 cuotas): ${formatUsd(invoice.monthlyInstallment40YearsUsd)} USD / mes"</ID>
+    <ID>MaxLineLength:QuizStepperScreen.kt$0 -&gt; CountryStep(countries = uiState.availableCountries, selected = uiState.selectedCountry, onSelect = onSelectCountry)</ID>
+    <ID>MaxLineLength:QuizStepperScreen.kt$Button(onClick = onNext, enabled = canProceed, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = HeroInk, contentColor = HeroCream, disabledContainerColor = HeroInk.copy(alpha = 0.38f), disabledContentColor = HeroCream.copy(alpha = 0.55f)), modifier = Modifier.weight(1f).height(48.dp)) { Text(if (isLastStep) "Emitir factura" else "Siguiente", maxLines = 1, overflow = TextOverflow.Ellipsis) }</ID>
+    <ID>MaxLineLength:QuizStepperScreen.kt$OutlinedButton(onClick = onBack, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = HeroInk), border = BorderStroke(1.dp, HeroInk), modifier = Modifier.weight(1f).height(48.dp)) { Text("Atrás", maxLines = 1, overflow = TextOverflow.Ellipsis) }</ID>
+    <ID>MaxLineLength:QuizStepperScreen.kt$else -&gt; StealthQuestionStep(questionEs = uiState.stealthQuestion.questionEs, options = uiState.stealthQuestion.options, selected = uiState.selectedStealthOption, onSelect = onSelectStealthOption)</ID>
+    <ID>MaxLineLength:QuizStepperScreen.kt$modifier = Modifier.fillMaxWidth().padding(horizontal = if (isMobileQuiz) 16.dp else 32.dp, vertical = 12.dp)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_ants_1", "El hormiguero debe garantizarle una ración básica digna", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_ants_2", "La hormiga trabajó todo el verano; no está obligada a regalar nada", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_ants_3", "Que la cigarra dé un concierto a cambio de un plato de sopa", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_apt_1", "Que no esté cumpliendo una función social mientras falta vivienda", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_apt_2", "Que un inquilino deje de pagar y la ley tarde años en desalojarlo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_apt_3", "Que se rompa una tubería y tener que pagarle la humedad al vecino", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bank_1", "El regulador que vigila que nadie acumule demasiadas propiedades", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bank_2", "El banquero que cobra intereses y negocia hipotecas", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bank_3", "El que lee las instrucciones para que nadie haga trampa", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bill_1", "Se divide en partes iguales; el que ganó más este mes cubre la diferencia", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bill_2", "Cada quien paga exactamente lo que consumió y su propia propina", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bill_3", "Hacerme el loco mirando el teléfono hasta que alguien tome la iniciativa", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bread_2", "El Banco Central imprimió demasiados billetes sin respaldo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_bread_3", "Subió la harina importada o faltó levadura", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_car_1", "Prohibir los autos a gasolina y dar bonos estatales para autos eléctricos", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_car_2", "Dejar que la tecnología abarate las baterías sin gastar dinero de los impuestos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_car_3", "Seguir usando mi carro viejo hasta que deje de encender", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_club_1", "Que la alcaldía lo rescate con fondos públicos porque es patrimonio del pueblo", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_club_2", "Que lo compre un jeque o un grupo empresarial y lo sanee", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_club_3", "Empezar a apoyar a otro equipo que sí gane partidos", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_coffee_1", "Debería existir una ley de precios máximos para productos básicos", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_coffee_2", "Si la gente lo paga voluntariamente, el dueño hace bien en cobrarlo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_coffee_3", "Prepararme el café en mi casa y llevarlo en un termo", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_concert_1", "El Estado debe intervenir, anular la reventa y fijar precios populares", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_concert_2", "La reventa demuestra que el precio inicial estaba muy barato para la demanda", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_concert_3", "Ver los videos del concierto al día siguiente en redes sociales", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_curr_1", "Un mural de trabajadores campesinos e industriales rompiendo cadenas", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_curr_2", "Un monumento a la propiedad privada, el comercio y la libertad individual", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_curr_3", "Un animal simpático de la fauna local para evitar polémicas", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_goose_1", "Declararla patrimonio nacional para que los huevos sean de todos", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_goose_2", "Protegerla con seguridad privada, alimentarla bien y vender los huevos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_group_1", "Ponerle la misma nota a todo el equipo para fomentar la solidaridad", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_group_2", "Aprobar solo a los dos que trabajaron y aplazar al resto", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_group_3", "Cobrarle a los flojos por poner sus nombres en la portada", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_hero_1", "Tiene un buen punto, aunque sus métodos son un poco exagerados", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_hero_2", "Es un peligroso resentido que destruirá los ahorros de la gente trabajadora", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_hero_3", "Solo vine a ver explosiones y comer cotufas/palomitas", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_inherit_1", "Deberían pagar un impuesto alto para que todos partan en igualdad de condiciones", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_inherit_2", "Ese dinero ya pagó impuestos cuando se ganó; quitárselo es un robo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_inherit_3", "Ojalá yo tuviera un pariente así de trabajador", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_island_1", "Las venas abiertas de América Latina o El Capital", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_island_2", "La Riqueza de las Naciones o Padre Rico, Padre Pobre", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_island_3", "Un manual para hacer fuego y destilar agua", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_line_1", "Racionar a una unidad por persona con cédula para que alcance para todos", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_line_2", "Que compre todo lo que quiera el que llegó primero y pueda pagarlo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_line_3", "Darme la vuelta e irme a comprar otra cosa donde no haya fila", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lock_1", "Es un cobro desproporcionado por apenas medio minuto de trabajo", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lock_2", "No cobró por los 30 segundos, cobró por los años que tardó en aprender a hacerlo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lock_3", "Dejar una copia de la llave escondida en una maceta para la próxima", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lottery_1", "Asegurarme de que el Estado reciba su parte justa para obras sociales", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lottery_2", "Abrir una cuenta en el extranjero antes de que me lo quiten en impuestos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_lottery_3", "No contárselo ni a mi familia para que no me pidan prestado", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_mine_1", "Nacionalizarlo inmediatamente para que la riqueza sea soberana", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_mine_2", "Subastar los derechos de explotación al mejor postor internacional", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_mine_3", "Vender mi casa del pueblo bien cara antes de que empiecen las excavaciones", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_money_1", "Repartirlo en partes iguales entre todos los que iban pasando", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_money_2", "Quedártelo e invertirlo: el que lo encuentra asume el riesgo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_money_3", "Gastarlo hoy mismo antes de que la inflación se lo coma", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_monopoly_1", "Cobrarle un impuesto a los que tienen hoteles para rescatarlo", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_monopoly_2", "Que hipoteque sus calles o quede eliminado; así son los negocios", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_monopoly_3", "Dejar de jugar porque ese juego siempre termina en pelea", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_office_1", "Creando un comité de bienestar laboral con cuota obligatoria mensual", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_office_2", "Poniendo una máquina expendedora donde cada quien pague su taza", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_office_3", "Escondiendo mi propio frasco de café en el cajón del escritorio", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_park_1", "Aumentando el presupuesto municipal y contratando más personal público", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_park_2", "Permitiendo que marcas privadas lo patrocinen y pongan cafés a cambio de mantenerlo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_park_3", "Dejando de ir a ese parque y buscando otro más limpio", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_pension_1", "En un sistema solidario de pensiones garantizado por el Estado", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_pension_2", "En mi propio portafolio de inversiones privadas y ahorros personales", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_pension_3", "En tener buena salud y llevarme bien con mis hijos", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_plane_1", "Incomodidad al ver tanta desigualdad separada por una cortina", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_plane_2", "Motivación para trabajar más duro y poder pagar ese boleto algún día", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_plane_3", "Agradecimiento porque los de adelante subsidian que mi boleto sea más barato", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_robot_1", "Cobrarle un impuesto a cada robot para financiar un ingreso universal", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_robot_2", "Dejar que la empresa sea más eficiente y abaratar los productos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_robot_3", "Aprender a reparar máquinas de autocobro por si acaso", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_salary_1", "Repartirlo obligatoriamente entre todos los obreros por decreto", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_salary_2", "Reinvertirlo en maquinaria nueva o repartir dividendos a los accionistas", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_salary_3", "Hacer una fiesta de fin de año con barra libre y rifar un televisor", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_space_1", "Es inmoral gastar eso en el espacio mientras haya pobreza en la Tierra", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_space_2", "Es su dinero y su innovación empujará la tecnología para todos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_space_3", "Me da igual mientras no me toque pagar el pasaje", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_startup_1", "El Estado debería rescatar los empleos perdidos y darle un subsidio", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_startup_2", "Es parte del aprendizaje del mercado; el riesgo siempre va con la ganancia", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_startup_3", "Probablemente la comida no estaba tan buena o el local quedaba lejos", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_stream_1", "Es un abuso corporativo contra el derecho al acceso cultural", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_stream_2", "Están en su derecho; si quieres el servicio, paga tu suscripción", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_stream_3", "Volver a descargar películas por métodos alternativos", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_time_1", "A la Comuna de París o a presenciar una gran revolución obrera", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_time_3", "A ayer por la noche para ver los números de la lotería de hoy", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tip_1", "El dueño debería pagar sueldos dignos por ley sin depender de la caridad", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tip_2", "Dejo 20% si el servicio fue excelente y 0% si me atendieron mal", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tip_3", "Marco 'Personalizado' y dejo un número redondo para no hacer cuentas", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tomato_1", "Organizar una cooperativa vecinal para distribuir la cosecha", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tomato_2", "Poner un letrero en la puerta y venderlos más baratos que el supermercado", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_tomato_3", "Hacer salsa para todo el año y congelarla", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_traffic_1", "Prohibir los carros privados en horas pico y subsidiar el transporte público", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_traffic_2", "Construir autopistas privadas con peaje dinámico según la demanda", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_traffic_3", "Salir media hora más temprano y poner un podcast", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_umbrella_1", "Un delito de usura aprovechándose de la necesidad del pueblo", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_umbrella_2", "Oferta y demanda pura: tuvo la visión de llevar paraguas cuando nadie más lo hizo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_umbrella_3", "Correr bajo los techos hasta llegar a casa mojado", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_uni_1", "La educación es un derecho universal: debe ser 100% gratuita para todos", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_uni_2", "Él mismo o mediante un crédito que pague cuando consiga empleo", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_uni_3", "Que estudie eso de hobby y aprenda programación por internet", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_vac_1", "Un recorrido histórico por museos de la revolución y arquitectura estatal", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_vac_2", "Un resort de lujo con campo de golf y compras libres de impuestos", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_vac_3", "Una cabaña en la montaña donde no haya señal de teléfono", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_watch_1", "Que ese lujo solo existe gracias a la plusvalía extraída a otros", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_watch_2", "Que la relojería de alta gama genera empleos especializados y arte", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_watch_3", "Que da exactamente la misma hora que mi teléfono", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_water_1", "Una empresa pública nacional de aguas con tarifas subsidiadas", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_water_2", "Concesionar el servicio a empresas privadas que compitan por calidad", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_water_3", "Comprar un tanque de agua grande y una bomba eléctrica", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_wifi_1", "Conectarme sin culpa: el espectro electromagnético es un bien común", IdeologyAlignment.LEFT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_wifi_2", "Usar los datos de mi teléfono; cada quien paga su propio ancho de banda", IdeologyAlignment.RIGHT_WING)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthOption("q_wifi_3", "Conectarme solo para mandar un mensaje y avisarle que le ponga clave", IdeologyAlignment.NEUTRAL_PRAGMATIC)</ID>
+    <ID>MaxLineLength:StealthQuestionBank.kt$StealthQuestionBank$StealthQuestion</ID>
+    <ID>MaxLineLength:SupabaseInvoiceRepository.kt$SupabaseInvoiceRepository$val duplicateKey = details.contains("23505") || details.contains("duplicate key") || details.contains("invoices_invoice_id_key") || details.contains("invoices_invoice_number_key")</ID>
+    <ID>ReturnCount:InvoiceReceiptViewModel.kt$InvoiceReceiptViewModel$fun saveForAuthenticatedUser(invoice: DebtInvoice, accessToken: String?)</ID>
+    <ID>TooGenericExceptionCaught:SupabaseAuthRepository.kt$SupabaseAuthRepository$error: Throwable</ID>
+    <ID>TooManyFunctions:AuthBrowser.android.kt$lat.medicina.shared.domain.service.AuthBrowser.android.kt</ID>
+    <ID>TooManyFunctions:AuthBrowser.ios.kt$lat.medicina.shared.domain.service.AuthBrowser.ios.kt</ID>
+    <ID>TooManyFunctions:AuthBrowser.jvm.kt$lat.medicina.shared.domain.service.AuthBrowser.jvm.kt</ID>
+    <ID>TooManyFunctions:AuthBrowser.kt$lat.medicina.shared.domain.service.AuthBrowser.kt</ID>
+    <ID>TooManyFunctions:AuthBrowser.wasmJs.kt$lat.medicina.shared.domain.service.AuthBrowser.wasmJs.kt</ID>
+    <ID>TooManyFunctions:DebtQuizViewModel.kt$DebtQuizViewModel : ViewModel</ID>
+  </CurrentIssues>
+</SmellBaseline>

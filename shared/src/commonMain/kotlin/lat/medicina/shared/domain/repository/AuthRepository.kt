@@ -1,0 +1,11 @@
+package lat.medicina.shared.domain.repository
+
+import lat.medicina.shared.domain.model.AuthResult
+
+interface AuthRepository {
+    suspend fun signUpWithEmail(email: String, password: String): AuthResult
+    suspend fun signInWithEmail(email: String, password: String): AuthResult
+    suspend fun getUser(accessToken: String): AuthResult
+    fun getOAuthLoginUrl(provider: String, redirectTo: String): String
+    fun isConfigured(): Boolean
+}

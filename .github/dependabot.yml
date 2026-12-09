@@ -1,0 +1,42 @@
+# GH-600 Domain 4 "dependency review" signal. Keeps the workflow and manifest dependency surface
+# reviewed on a schedule so dependency risk shows up as a PR rather than a surprise in a build.
+
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(deps)"
+    # Batch the routine Gradle bumps into one PR; major-version bumps still get
+    # their own PR because they are the ones worth reviewing individually.
+    groups:
+      gradle-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: "chore(ci)"
+    # Collapse all GitHub Actions bumps into a single PR so one review (and one CI
+    # run) covers them, instead of one expensive build per action.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
