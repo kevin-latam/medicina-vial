@@ -310,3 +310,17 @@ end;
 $$;
 
 revoke execute on function public.reap_expired_locks() from public, anon, authenticated;
+
+-- Explicit least-privilege grants for PostgREST / Supabase roles.
+revoke all on public.user_certificates_view from public, anon;
+grant select on public.user_certificates_view to authenticated;
+
+revoke execute on function public.reserve_certificate(date, text, jsonb, text) from public, anon;
+grant execute on function public.reserve_certificate(date, text, jsonb, text) to authenticated;
+
+revoke execute on function public.release_certificate(uuid, text) from public, anon;
+grant execute on function public.release_certificate(uuid, text) to authenticated;
+
+grant execute on function public.confirm_certificate(uuid, text, text, text, integer) to service_role;
+grant execute on function public.claim_physical_certificate(text, text) to service_role;
+grant execute on function public.reap_expired_locks() to service_role;

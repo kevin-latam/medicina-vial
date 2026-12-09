@@ -18,6 +18,7 @@ private const val KEY_VALUE_PAIR_LIMIT = 2
 object AndroidAuthBrowserBridge {
     private var appContext: Context? = null
     private var pendingCallbackToken: String? = null
+    private val callbackListeners = mutableListOf<(String) -> Unit>()
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -39,7 +40,13 @@ object AndroidAuthBrowserBridge {
         if (!token.isNullOrBlank()) {
             pendingCallbackToken = token
             saveAuthAccessToken(token)
+            callbackListeners.toList().forEach { listener -> listener(token) }
         }
+    }
+
+    internal fun addListener(listener: (String) -> Unit): () -> Unit {
+        callbackListeners.add(listener)
+        return { callbackListeners.remove(listener) }
     }
 
     internal fun contextOrNull(): Context? = appContext
@@ -117,6 +124,9 @@ actual fun signOutActiveAccount(): AccountStoreState {
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit = {}
 
 actual fun pushBrowserHistoryState(route: String) = Unit
+
+actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit =
+    AndroidAuthBrowserBridge.addListener(onToken)
 
 private fun persistAccountStore(state: AccountStoreState, activeToken: String?) {
     val editor = AndroidAuthBrowserBridge.prefsOrNull()?.edit() ?: return

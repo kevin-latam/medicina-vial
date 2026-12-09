@@ -13,6 +13,7 @@ import lat.medicina.shared.domain.model.AuthSession
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
 import lat.medicina.shared.domain.repository.AuthRepository
+import lat.medicina.shared.domain.service.addAuthCallbackListener
 import lat.medicina.shared.domain.service.clearAuthAccessToken
 import lat.medicina.shared.domain.service.getBrowserOrigin
 import lat.medicina.shared.domain.service.launchAuthRedirect
@@ -40,18 +41,13 @@ class AuthViewModel(
     private val _accountStore = MutableStateFlow(loadAccountStore())
     val accountStore: StateFlow<AccountStoreState> = _accountStore.asStateFlow()
 
+    private val removeCallbackListener: () -> Unit
+
     init {
+        removeCallbackListener = addAuthCallbackListener(::completeOAuthCallback)
         val callbackToken = readAuthCallbackAccessToken()
         if (!callbackToken.isNullOrBlank()) {
-            viewModelScope.launch {
-                when (val result = repository.getUser(callbackToken)) {
-                    is AuthResult.Success -> persistSignedInSession(result.session)
-                    is AuthResult.Failure -> {
-                        clearAuthAccessToken()
-                        _uiState.update { AuthUiState.Error(result.message) }
-                    }
-                }
-            }
+            completeOAuthCallback(callbackToken)
         } else {
             val activeAccount = _accountStore.value.accounts.find {
                 it.userId == _accountStore.value.activeUserId
@@ -69,6 +65,24 @@ class AuthViewModel(
                 }
             } else if (!repository.isConfigured()) {
                 _uiState.update { AuthUiState.Error("Supabase no está configurado") }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        removeCallbackListener()
+        super.onCleared()
+    }
+
+    private fun completeOAuthCallback(token: String) {
+        viewModelScope.launch {
+            _uiState.update { AuthUiState.Loading }
+            when (val result = repository.getUser(token)) {
+                is AuthResult.Success -> persistSignedInSession(result.session)
+                is AuthResult.Failure -> {
+                    clearAuthAccessToken()
+                    _uiState.update { AuthUiState.Error(result.message) }
+                }
             }
         }
     }

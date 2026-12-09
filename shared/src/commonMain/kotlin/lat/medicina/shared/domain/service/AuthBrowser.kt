@@ -14,3 +14,4 @@ expect fun switchActiveAccount(userId: String): AccountStoreState
 expect fun signOutActiveAccount(): AccountStoreState
 expect fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit
 expect fun pushBrowserHistoryState(route: String)
+expect fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit

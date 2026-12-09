@@ -89,7 +89,7 @@ val appModule = module {
     single<DateTimeProvider> { SystemDateTimeProvider() }
     single<CertificateCache> { createPlatformCertificateCache() }
     single<CertificateRepository> {
-        val useSupabase = getProperty("USE_SUPABASE_CERTIFICATES", "false") == "true"
+        val useSupabase = getProperty("USE_SUPABASE_CERTIFICATES", "true") == "true"
         if (useSupabase) {
             SupabaseCertificateRepository(client = get(), config = get())
         } else {

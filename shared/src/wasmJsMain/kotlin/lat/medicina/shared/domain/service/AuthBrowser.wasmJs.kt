@@ -91,3 +91,5 @@ actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit {
 actual fun pushBrowserHistoryState(route: String) {
     window.history.pushState(null, "", "#$route")
 }
+
+actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
