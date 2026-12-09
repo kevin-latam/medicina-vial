@@ -1,5 +1,5 @@
 [versions]
-agp = "8.10.1"
+agp = "9.5.3"
 jetbrainsLifecycle = "2.9.0"
 datastorePreferences = "1.1.7"
 kotlin = "2.3.21" # Unlocks Ktor 3.6.x (metadata 2.3.0); minimal 2.3.x jump
