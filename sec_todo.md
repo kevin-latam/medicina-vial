@@ -2,7 +2,7 @@
 
 ## 1. Verify Supabase Project
 
-- [ ] Confirm project URL: `https://jdoemiefndhijmonsypn.supabase.co`
+- [ ] Confirm project URL: `https://wmntfmblhajxjaopniyz.supabase.co`
 - [ ] Confirm publishable/anon key is public-only
 - [ ] Remove database passwords, JWT secrets, service-role keys, and secret keys from app source
 - [ ] Add environment variables through secure build configuration, never in tracked files
