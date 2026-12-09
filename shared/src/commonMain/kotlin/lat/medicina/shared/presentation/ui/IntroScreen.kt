@@ -63,6 +63,7 @@ import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.StampRed
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.hero
+import lat.medicina.shared.resources.hero_mobile
 import lat.medicina.shared.resources.bo_flag
 import lat.medicina.shared.resources.cl_flag
 import lat.medicina.shared.resources.co_flag
@@ -123,7 +124,13 @@ fun IntroScreen(
         } else {
             minOf(availableWidth, 1680.dp, viewportBannerWidth)
         }
-        val bannerHeight = bannerWidth * 592f / 1792f
+        // Mobile hero is authored 16:9 (1080x608) and must fit uncropped;
+        // desktop keeps the wide 3:1 banner.
+        val bannerHeight = if (isMobileBanner) {
+            bannerWidth * 608f / 1080f
+        } else {
+            bannerWidth * 592f / 1792f
+        }
 
         val ctaWidth = if (isMobileBanner) 116.dp else bannerWidth.coerceIn(180.dp, 220.dp)
         val ctaHeight = if (isMobileBanner) 32.dp else 48.dp
@@ -183,7 +190,9 @@ fun IntroScreen(
                         )
                 ) {
                     Image(
-                        painter = painterResource(Res.drawable.hero),
+                        painter = painterResource(
+                            if (isMobileBanner) Res.drawable.hero_mobile else Res.drawable.hero
+                        ),
                         contentDescription = "Ilustración principal de MEDICINA.LAT",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
