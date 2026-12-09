@@ -84,6 +84,9 @@ import lat.medicina.shared.resources.us_flag
 import lat.medicina.shared.resources.es_flag
 import org.jetbrains.compose.resources.painterResource
 
+// hero_mobile.png is authored 1080x608 (16:9); ratio must fit uncropped.
+private const val MOBILE_HERO_ASPECT = 608f / 1080f
+
 @Composable
 fun IntroScreen(
     onStartQuiz: () -> Unit,
@@ -127,7 +130,7 @@ fun IntroScreen(
         // Mobile hero is authored 16:9 (1080x608) and must fit uncropped;
         // desktop keeps the wide 3:1 banner.
         val bannerHeight = if (isMobileBanner) {
-            bannerWidth * 608f / 1080f
+            bannerWidth * MOBILE_HERO_ASPECT
         } else {
             bannerWidth * 592f / 1792f
         }
