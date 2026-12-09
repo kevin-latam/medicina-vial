@@ -71,5 +71,12 @@ scp
 /temp
 /raw_assets
 *.har
+
+# --- Local env / secrets (never commit) ---
+.env
+.env.*
+*.env
+vercel.env
+!*.env.example
 # End of file
 
