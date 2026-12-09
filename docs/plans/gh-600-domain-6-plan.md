@@ -10,7 +10,7 @@ inventory of the platform-side controls a repository cannot commit.
 
 ## Scope & Autonomy Level
 
-- **Autonomy Level:** Medium–High (new hooks, instructions, skill, docs, ruleset admin-only bypass
+- **Autonomy Level:** Medium–High (new hooks, instructions, skill, docs, collaborator `bypass_actors`
   alignment, and a pure Kotlin domain slice with tests; no UI change; all 3 required check contexts
   preserved).
 - **Inputs:** GH-600 Domain 6 requirements (study guide §7); `kevin-latam/Medicina Vial` commit
@@ -24,8 +24,8 @@ inventory of the platform-side controls a repository cannot commit.
   - `scripts/pre_tool_policy.py` (hook IO seam, mirrors the Kotlin policy)
   - `.github/instructions/guardrails-accountability.instructions.md`,
     `.github/skills/stalled-agent-recovery/SKILL.md`, `.github/agents/kmp-auditor.agent.md`
-  - `docs/GH-600-Domain-6-Guardrails-Accountability-Guide.md`, `docs/ruleset.json` (admin-only
-    bypass actor matching `Medicina Vial` while keeping `build-and-test-wasm`), `docs/ruleset.md`,
+  - `docs/GH-600-Domain-6-Guardrails-Accountability-Guide.md`, `docs/ruleset.json` (collaborator
+    bypass actors — admin `5`, maintain `2`, write `4` — while keeping `build-and-test-wasm`), `docs/ruleset.md`,
     this plan
   - `README.md` Domain 6 row ⬜ → ✅
   - A hook/handoff **self-test** job in `.github/workflows/orchestration.yml` so the guardrail is
@@ -60,7 +60,7 @@ inventory of the platform-side controls a repository cannot commit.
 6. **CI self-test:** a `self-test` job in `orchestration.yml` asserting deny/allow/fail-open and that
    consolidation fails on missing evidence.
 7. **Docs & ruleset:** Domain 6 guide, `docs/ruleset.json` (preserve `build`, `build-and-test-wasm`,
-   `quality-gate / quality-gate`; align admin-only `bypass_actors`), `docs/ruleset.md` control
+   `quality-gate / quality-gate`; align collaborator `bypass_actors`: admin `5`, maintain `2`, write `4`), `docs/ruleset.md` control
    inventory + platform checklist (including Vercel `production` environment), this plan, README row.
 8. **Validation:** `:shared:jvmTest` and `:shared:detekt`; `bash -n`; hook JSON parses; hook pipeline
    demos produce the documented decisions.
