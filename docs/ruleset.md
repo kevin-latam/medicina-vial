@@ -12,7 +12,7 @@ it.
 |---|---|---|---|
 | Required checks `build` + `build-and-test-wasm` (Vercel Wasm) + `quality-gate / quality-gate` | [`ruleset.json`](./ruleset.json) | preventive | ✅ applied to `master` |
 | 1 approving review, stale dismissal, last-push approval, thread resolution | [`ruleset.json`](./ruleset.json) | preventive | ✅ applied |
-| Bypass restricted to Repository admin (`actor_id: 5`, `RepositoryRole`) | [`ruleset.json`](./ruleset.json) | preventive | ✅ applied |
+| Bypass granted to Repository **admin** (`actor_id: 5`), **maintain** (`2`), **write** (`4`) roles | [`ruleset.json`](./ruleset.json) | preventive | ✅ applied |
 | Deletion / non-fast-forward protection | [`ruleset.json`](./ruleset.json) | preventive | ✅ applied |
 | Repo-wide agent instructions + secrets policy | [`../.github/copilot-instructions.md`](../.github/copilot-instructions.md) | guidance | ✅ |
 | KMP architecture instructions (pure `domain/`) | [`../.github/instructions/kmp-architecture.instructions.md`](../.github/instructions/kmp-architecture.instructions.md) | guidance | ✅ |
@@ -67,7 +67,7 @@ never edit or weaken the ruleset to clear the block.
 
 ## 4. What must never happen
 
-- Non-admin entries (agents, bots, write teams) added to `bypass_actors`, or a required context (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`) removed to unblock a PR.
+- Bypass for a role below write (read/triage), or the `write`/`maintain`/`admin` bypass entries in `bypass_actors` replaced by agent/bot apps, or a required context (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`) removed to unblock a PR.
 - A scanner (detekt, CodeQL) disabled or baseline-suppressed to go green.
 - A keystore, `VERCEL_TOKEN`, Vercel org/project ID, Supabase secret, `local.properties` value, or
   `*.scp` content written into any hook, report, artifact, or job summary.
