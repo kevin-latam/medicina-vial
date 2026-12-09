@@ -1,16 +1,131 @@
 package lat.medicina.shared.domain.service
 
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
 
-actual fun launchAuthRedirect(url: String) = Unit
-actual fun readAuthCallbackAccessToken(): String? = null
-actual fun saveAuthAccessToken(token: String) = Unit
-actual fun clearAuthAccessToken() = Unit
-actual fun getBrowserOrigin(): String = ""
-actual fun loadAccountStore(): AccountStoreState = AccountStoreState()
-actual fun saveAccountSession(account: SavedAccount): AccountStoreState = AccountStoreState(account.userId, listOf(account))
-actual fun switchActiveAccount(userId: String): AccountStoreState = AccountStoreState()
-actual fun signOutActiveAccount(): AccountStoreState = AccountStoreState()
+private const val AUTH_PREFS_NAME = "medicina_auth_prefs"
+private const val KEY_ACCESS_TOKEN = "sb_access_token"
+private const val KEY_ACCOUNTS = "medicina_saved_accounts"
+private const val ANDROID_REDIRECT_ORIGIN = "lat.medicina://auth/callback"
+private const val KEY_VALUE_PAIR_LIMIT = 2
+
+object AndroidAuthBrowserBridge {
+    private var appContext: Context? = null
+    private var pendingCallbackToken: String? = null
+
+    fun initialize(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    fun handleCallbackUri(uriString: String?) {
+        if (uriString.isNullOrBlank()) return
+        val fragment = uriString.substringAfter("#", missingDelimiterValue = "")
+        val query = uriString.substringAfter("?", missingDelimiterValue = "").substringBefore("#")
+        val rawParams = fragment.ifBlank { query }
+        if (!rawParams.contains("access_token=")) return
+
+        val params = rawParams.split("&").mapNotNull { entry ->
+            val parts = entry.split("=", limit = KEY_VALUE_PAIR_LIMIT)
+            if (parts.size == KEY_VALUE_PAIR_LIMIT) parts[0] to parts[1] else null
+        }.toMap()
+
+        val token = params["access_token"]
+        if (!token.isNullOrBlank()) {
+            pendingCallbackToken = token
+            saveAuthAccessToken(token)
+        }
+    }
+
+    internal fun contextOrNull(): Context? = appContext
+
+    internal fun prefsOrNull(): SharedPreferences? =
+        appContext?.getSharedPreferences(AUTH_PREFS_NAME, Context.MODE_PRIVATE)
+
+    internal fun consumePendingToken(): String? {
+        val token = pendingCallbackToken
+        pendingCallbackToken = null
+        return token
+    }
+}
+
+private val authJson = Json { ignoreUnknownKeys = true }
+
+actual fun launchAuthRedirect(url: String) {
+    val context = AndroidAuthBrowserBridge.contextOrNull() ?: return
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+}
+
+actual fun readAuthCallbackAccessToken(): String? {
+    AndroidAuthBrowserBridge.consumePendingToken()?.let { return it }
+    return AndroidAuthBrowserBridge.prefsOrNull()?.getString(KEY_ACCESS_TOKEN, null)
+}
+
+actual fun saveAuthAccessToken(token: String) {
+    AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.putString(KEY_ACCESS_TOKEN, token)?.apply()
+}
+
+actual fun clearAuthAccessToken() {
+    AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.remove(KEY_ACCESS_TOKEN)?.apply()
+}
+
+actual fun getBrowserOrigin(): String = ANDROID_REDIRECT_ORIGIN
+
+actual fun loadAccountStore(): AccountStoreState {
+    val raw = AndroidAuthBrowserBridge.prefsOrNull()?.getString(KEY_ACCOUNTS, null)
+        ?: return AccountStoreState()
+    return runCatching { authJson.decodeFromString<AccountStoreState>(raw) }
+        .getOrDefault(AccountStoreState())
+}
+
+actual fun saveAccountSession(account: SavedAccount): AccountStoreState {
+    val current = loadAccountStore()
+    val updated = current.accounts.filterNot { it.userId == account.userId } + account
+    val nextState = AccountStoreState(activeUserId = account.userId, accounts = updated)
+    persistAccountStore(nextState, account.accessToken)
+    return nextState
+}
+
+actual fun switchActiveAccount(userId: String): AccountStoreState {
+    val current = loadAccountStore()
+    val account = current.accounts.find { it.userId == userId }
+    val nextState = current.copy(activeUserId = account?.userId)
+    persistAccountStore(nextState, account?.accessToken)
+    return nextState
+}
+
+actual fun signOutActiveAccount(): AccountStoreState {
+    val current = loadAccountStore()
+    val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
+    val nextAccount = remaining.lastOrNull()
+    val nextState = AccountStoreState(
+        activeUserId = nextAccount?.userId,
+        accounts = remaining,
+    )
+    persistAccountStore(nextState, nextAccount?.accessToken)
+    return nextState
+}
+
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit = {}
+
 actual fun pushBrowserHistoryState(route: String) = Unit
+
+private fun persistAccountStore(state: AccountStoreState, activeToken: String?) {
+    val editor = AndroidAuthBrowserBridge.prefsOrNull()?.edit() ?: return
+    editor.putString(KEY_ACCOUNTS, authJson.encodeToString(state))
+    if (activeToken == null) {
+        editor.remove(KEY_ACCESS_TOKEN)
+    } else {
+        editor.putString(KEY_ACCESS_TOKEN, activeToken)
+    }
+    editor.apply()
+}
+

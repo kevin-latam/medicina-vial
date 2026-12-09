@@ -12,6 +12,7 @@ sealed interface AppDestination {
         Home -> "home"
         Quiz -> "quiz"
         is Invoice -> "invoice/$invoiceId"
+        Certificate -> "certificate"
     }
 
     @Serializable
@@ -22,4 +23,7 @@ sealed interface AppDestination {
 
     @Serializable
     data class Invoice(val invoiceId: String) : AppDestination
+
+    @Serializable
+    data object Certificate : AppDestination
 }

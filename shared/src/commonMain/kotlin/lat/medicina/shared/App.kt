@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,12 +59,17 @@ import lat.medicina.shared.domain.service.addBrowserPopStateListener
 import lat.medicina.shared.domain.service.pushBrowserHistoryState
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
+import lat.medicina.shared.presentation.CertificateEffect
+import lat.medicina.shared.presentation.CertificateStep
+import lat.medicina.shared.presentation.CertificateViewModel
 import lat.medicina.shared.presentation.DebtQuizViewModel
 import lat.medicina.shared.presentation.InvoiceReceiptViewModel
 import lat.medicina.shared.presentation.QuizScreenStep
 import lat.medicina.shared.presentation.navigation.AppDestination
 import lat.medicina.shared.presentation.ui.AuthScreen
 import lat.medicina.shared.presentation.ui.CalculatingScreen
+import lat.medicina.shared.presentation.ui.CertificateFlowActions
+import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.IntroScreen
 import lat.medicina.shared.presentation.ui.InvoiceReceiptScreen
 import lat.medicina.shared.presentation.ui.QuizStepperScreen
@@ -83,32 +90,52 @@ fun App(modifier: Modifier = Modifier) {
     }
 }
 
+private const val CERTIFICATE_PILL_CORNER_PERCENT = 50
+
+@Suppress("LongMethod", "CyclomaticComplexMethod", "FunctionNaming")
 @Composable
 private fun AppContent(
     modifier: Modifier = Modifier,
     viewModel: DebtQuizViewModel = koinViewModel(),
     authViewModel: AuthViewModel = koinViewModel(),
     invoiceViewModel: InvoiceReceiptViewModel = koinViewModel(),
+    certificateViewModel: CertificateViewModel = koinViewModel(),
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val accountStore by authViewModel.accountStore.collectAsStateWithLifecycle()
+    val certificateState by certificateViewModel.uiState.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
     val hasPersistedAccount = accountStore.activeUserId != null
     var showAuth by remember { mutableStateOf(!hasPersistedAccount) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     val navController = rememberNavController()
+    LaunchedEffect(certificateViewModel) {
+        certificateViewModel.effects.collect { effect ->
+            if (effect is CertificateEffect.CopyPickupCode) {
+                clipboardManager.setText(AnnotatedString(effect.code))
+            }
+        }
+    }
     LaunchedEffect(authState) {
         when (authState) {
             is AuthUiState.SignedIn -> {
                 showAuth = false
-                invoiceViewModel.loadLatestInvoice(authViewModel.activeAccessToken())
+                val token = authViewModel.activeAccessToken()
+                invoiceViewModel.loadLatestInvoice(token)
+                certificateViewModel.onLoadEntitlement(
+                    userId = accountStore.activeUserId ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id,
+                    accessToken = token,
+                )
             }
             is AuthUiState.SignedOut -> {
                 showAuth = accountStore.activeUserId == null
                 invoiceViewModel.clearLatestInvoice()
+                certificateViewModel.onClearSession()
             }
             is AuthUiState.Error -> {
                 showAuth = accountStore.activeUserId == null
                 invoiceViewModel.clearLatestInvoice()
+                certificateViewModel.onClearSession()
             }
             is AuthUiState.Loading -> Unit
         }
@@ -200,15 +227,64 @@ private fun AppContent(
                                         interactionSource = null,
                                         indication = null,
                                         onClick = {
-                                            viewModel.resetQuiz()
-                                            navController.popBackStack<AppDestination.Home>(
-                                                inclusive = false
-                                            )
+                                            val activeUserId = accountStore.activeUserId
+                                                ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
+                                            val isOnCert = navController.currentDestination
+                                                ?.hasRoute<AppDestination.Certificate>() == true
+                                            if (isOnCert) {
+                                                viewModel.resetQuiz()
+                                                navController.popBackStack<AppDestination.Home>(
+                                                    inclusive = false
+                                                )
+                                            } else if (activeUserId != null) {
+                                                certificateViewModel.onLoadEntitlement(
+                                                    userId = activeUserId,
+                                                    accessToken = authViewModel.activeAccessToken(),
+                                                )
+                                                navController.navigate(AppDestination.Certificate) {
+                                                    launchSingleTop = true
+                                                }
+                                                pushBrowserHistoryState(AppDestination.Certificate.browserPath())
+                                            } else {
+                                                showAuth = true
+                                            }
                                         }
                                     ),
                                 contentScale = ContentScale.Fit,
                                 alignment = Alignment.CenterStart
                             )
+                            val hasActiveCertificate =
+                                certificateState.step is CertificateStep.ActiveTemporary ||
+                                    certificateState.step is CertificateStep.PhysicalClaimed
+                            Surface(
+                                onClick = {
+                                    val activeUserId = accountStore.activeUserId
+                                        ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
+                                    if (activeUserId == null) {
+                                        showAuth = true
+                                    } else {
+                                        certificateViewModel.onLoadEntitlement(
+                                            userId = activeUserId,
+                                            accessToken = authViewModel.activeAccessToken(),
+                                        )
+                                        navController.navigate(AppDestination.Certificate) {
+                                            launchSingleTop = true
+                                        }
+                                        pushBrowserHistoryState(AppDestination.Certificate.browserPath())
+                                    }
+                                },
+                                shape = RoundedCornerShape(CERTIFICATE_PILL_CORNER_PERCENT),
+                                color = HeroCream,
+                                border = BorderStroke(2.dp, HeroInk),
+                            ) {
+                                Text(
+                                    text = if (hasActiveCertificate) "Mi Certificado" else "Certificado Temporal",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HeroInk,
+                                )
+                            }
                             val activeAccount = accountStore.accounts.find {
                                 it.userId == accountStore.activeUserId
                             }
@@ -482,6 +558,40 @@ private fun AppContent(
                                             }
                                         )
                                     }
+                                }
+                                composable<AppDestination.Certificate> {
+                                    val activeUserId = accountStore.activeUserId
+                                        ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
+                                    val token = authViewModel.activeAccessToken()
+                                    CertificateFlowScreen(
+                                        uiState = certificateState,
+                                        actions = CertificateFlowActions(
+                                            onDobChange = certificateViewModel::onDobChange,
+                                            onSexSelect = certificateViewModel::onSexSelect,
+                                            onSubmitTriage = {
+                                                certificateViewModel.onSubmitTriage(
+                                                    userId = activeUserId,
+                                                    accessToken = token,
+                                                )
+                                            },
+                                            onCancelPayment = {
+                                                certificateViewModel.onCancelPayment(accessToken = token)
+                                            },
+                                            onCopyPickupCode = certificateViewModel::onCopyPickupCode,
+                                            onRefresh = {
+                                                certificateViewModel.onLoadEntitlement(
+                                                    userId = activeUserId,
+                                                    accessToken = token,
+                                                )
+                                            },
+                                            onRetry = certificateViewModel::onRetryFromError,
+                                            onBackHome = {
+                                                navController.popBackStack<AppDestination.Home>(
+                                                    inclusive = false
+                                                )
+                                            },
+                                        ),
+                                    )
                                 }
                             }
                         }
