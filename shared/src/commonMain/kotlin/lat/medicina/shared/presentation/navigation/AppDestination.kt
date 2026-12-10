@@ -10,19 +10,11 @@ sealed interface AppDestination {
 
     fun browserPath(): String = when (this) {
         Home -> "home"
-        Quiz -> "quiz"
-        is Invoice -> "invoice/$invoiceId"
         Certificate -> "certificate"
     }
 
     @Serializable
     data object Home : AppDestination
-
-    @Serializable
-    data object Quiz : AppDestination
-
-    @Serializable
-    data class Invoice(val invoiceId: String) : AppDestination
 
     @Serializable
     data object Certificate : AppDestination

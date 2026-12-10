@@ -26,7 +26,6 @@ import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.ui.theme.HeroCream
-import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.StampRed
 
@@ -195,9 +194,10 @@ private fun StatusMessageCard(
                 Button(
                     onClick = content.onPrimary,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = HeroDeepBlue,
-                        contentColor = Color.White,
+                        containerColor = HeroInk,
+                        contentColor = HeroCream,
                     ),
                 ) {
                     Text(content.primaryLabel, fontWeight = FontWeight.Bold)

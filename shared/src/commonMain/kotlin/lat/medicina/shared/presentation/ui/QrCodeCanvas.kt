@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.ui.theme.PaperVariant
 
 private const val MATRIX_SIZE = 21
 private const val FINDER_SIZE = 7
@@ -41,7 +42,7 @@ fun QrCodeCanvas(
     modifier: Modifier = Modifier,
     size: Dp = DEFAULT_QR_SIZE_DP.dp,
     foregroundColor: Color = HeroInk,
-    backgroundColor: Color = Color.White,
+    backgroundColor: Color = PaperVariant,
 ) {
     val matrix = remember(payload) { buildPassMatrix(payload) }
 

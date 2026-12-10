@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,11 +38,13 @@ import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
+import lat.medicina.shared.presentation.ui.theme.PaperVariant
 
-private const val MAX_CERT_WIDTH_DP = 560
+private const val MAX_CERT_WIDTH_DP = 540
 private const val CARD_CORNER_DP = 16
 private const val BORDER_DP = 2
-private const val CONTENT_PADDING_DP = 24
+private const val CONTENT_PADDING_DP = 16
+private const val VERTICAL_OUTER_PADDING_DP = 24
 private const val SECTION_GAP_DP = 14
 private const val PICKUP_LETTER_SPACING_SP = 4
 private const val PILL_CORNER_PERCENT = 50
@@ -65,7 +67,7 @@ fun CertificateScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = CONTENT_PADDING_DP.dp),
+            .padding(horizontal = CONTENT_PADDING_DP.dp, vertical = VERTICAL_OUTER_PADDING_DP.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Card(
@@ -75,12 +77,15 @@ fun CertificateScreen(
             shape = RoundedCornerShape(CARD_CORNER_DP.dp),
             colors = CardDefaults.cardColors(containerColor = HeroCream),
             border = BorderStroke(BORDER_DP.dp, HeroInk),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         ) {
-            CertificateCardContent(
-                certificate = certificate,
-                isOfflineCache = isOfflineCache,
-                actions = actions,
-            )
+            SelectionContainer {
+                CertificateCardContent(
+                    certificate = certificate,
+                    isOfflineCache = isOfflineCache,
+                    actions = actions,
+                )
+            }
         }
     }
 }
@@ -150,12 +155,13 @@ private fun CertificateFooterButtons(
         Button(
             onClick = onRefresh,
             modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = HeroDeepBlue,
-                contentColor = Color.White,
+                containerColor = HeroInk,
+                contentColor = HeroCream,
             ),
         ) {
-            Text("Actualizar estado")
+            Text("Actualizar estado", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -186,7 +192,7 @@ private fun CertificateHeader(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = HeroCream,
             )
         }
         if (isOfflineCache) {
@@ -216,7 +222,7 @@ private fun PickupCodeSection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
+        color = PaperVariant,
         border = BorderStroke(1.dp, HeroInk),
     ) {
         Column(
