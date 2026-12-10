@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -85,23 +87,32 @@ fun CertificateScreen(
             .padding(horizontal = CONTENT_PADDING_DP.dp, vertical = VERTICAL_OUTER_PADDING_DP.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Card(
+        Column(
             modifier = Modifier
                 .widthIn(max = MAX_CERT_WIDTH_DP.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(CARD_CORNER_DP.dp),
-            colors = CardDefaults.cardColors(containerColor = HeroCream),
-            border = BorderStroke(BORDER_DP.dp, HeroInk),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         ) {
-            SelectionContainer {
-                CertificateCardContent(
-                    certificate = certificate,
-                    isOfflineCache = isOfflineCache,
-                    homeExamState = homeExamState,
-                    actions = actions,
-                )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CARD_CORNER_DP.dp),
+                colors = CardDefaults.cardColors(containerColor = HeroCream),
+                border = BorderStroke(BORDER_DP.dp, HeroInk),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            ) {
+                SelectionContainer {
+                    CertificateCardContent(
+                        certificate = certificate,
+                        isOfflineCache = isOfflineCache,
+                        homeExamState = homeExamState,
+                        actions = actions,
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(16.dp))
+            CertificateFooterButtons(
+                onBackHome = actions.onBackHome,
+                onRefresh = actions.onRefresh,
+            )
         }
     }
 }
@@ -158,8 +169,6 @@ private fun CertificateCardContent(
                 textAlign = TextAlign.Center,
             )
         }
-        HorizontalDivider(color = HeroInk.copy(alpha = 0.25f))
-        CertificateFooterButtons(onBackHome = actions.onBackHome, onRefresh = actions.onRefresh)
     }
 }
 
@@ -305,16 +314,21 @@ private fun CertificateFooterButtons(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedButton(
+        Button(
             onClick = onBackHome,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = HeroCream,
+                contentColor = HeroInk,
+            ),
             border = BorderStroke(1.dp, HeroInk),
         ) {
-            Text("Inicio", color = HeroInk)
+            Text("Inicio", fontWeight = FontWeight.SemiBold)
         }
         Button(
             onClick = onRefresh,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = HeroInk,
@@ -386,7 +400,7 @@ private fun PickupCodeSection(
         border = BorderStroke(1.dp, HeroInk),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

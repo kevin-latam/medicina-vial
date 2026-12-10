@@ -21,7 +21,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +41,7 @@ import lat.medicina.shared.presentation.HomeExamEvent
 import lat.medicina.shared.presentation.HomeExamUiState
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
 
@@ -123,15 +123,7 @@ private fun HomeExamFormFields(
     formattedPrice: String,
     onEvent: (HomeExamEvent) -> Unit,
 ) {
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = HeroCream,
-        unfocusedContainerColor = HeroCream,
-        focusedTextColor = HeroInk,
-        unfocusedTextColor = HeroInk,
-        focusedBorderColor = HeroInk,
-        unfocusedBorderColor = HeroInk.copy(alpha = 0.75f),
-        cursorColor = HeroInk,
-    )
+    val fieldColors = appTextFieldColors()
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HomeExamCityDropdown(

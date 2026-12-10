@@ -28,7 +28,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +47,8 @@ import lat.medicina.shared.domain.model.CertificateGrade
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.ui.theme.HeroCream
-import lat.medicina.shared.presentation.ui.theme.HeroIceBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
 
@@ -115,20 +114,18 @@ fun TriageFormScreen(
                         shape = RoundedCornerShape(CARD_CORNER_DP.dp),
                         colors = CardDefaults.cardColors(containerColor = HeroCream),
                         border = BorderStroke(CARD_BORDER_DP.dp, HeroInk),
-                    ) {
+) {
                         TriageFormCardBody(uiState = uiState, onEvent = actions.onEvent)
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    TriageFormButtons(
+                        nextLabel = "Siguiente",
+                        onBack = actions.onBack,
+                        onNext = actions.onNext,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
-            TriageFormButtons(
-                nextLabel = "Siguiente",
-                onBack = actions.onBack,
-                onNext = actions.onNext,
-                modifier = Modifier
-                    .widthIn(max = MAX_FORM_WIDTH_DP.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = horizontalPad, vertical = 12.dp),
-            )
         }
     }
 }
@@ -157,7 +154,7 @@ private fun TriageFormCardBody(
             isError = uiState.fullNameError != null,
             supportingText = uiState.fullNameError?.let { msg -> { Text(msg) } },
             singleLine = true,
-            colors = triageFieldColors(),
+            colors = appTextFieldColors(),
             modifier = Modifier.fillMaxWidth(),
         )
         CedulaInputRow(
@@ -249,16 +246,6 @@ private fun <T> LabeledDropdownRow(
     }
 }
 
-@Composable
-private fun triageFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = PaperVariant,
-    unfocusedContainerColor = PaperVariant,
-    focusedTextColor = HeroInk,
-    unfocusedTextColor = HeroInk,
-    focusedBorderColor = HeroInk,
-    unfocusedBorderColor = HeroInk.copy(alpha = 0.75f),
-    cursorColor = HeroInk,
-)
 
 @Suppress("FunctionNaming")
 @Composable
@@ -269,15 +256,7 @@ private fun CedulaInputRow(
     onPrefixSelect: (CedulaPrefix) -> Unit,
     onDigitsChange: (String) -> Unit,
 ) {
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = PaperVariant,
-        unfocusedContainerColor = PaperVariant,
-        focusedTextColor = HeroInk,
-        unfocusedTextColor = HeroInk,
-        focusedBorderColor = HeroInk,
-        unfocusedBorderColor = HeroInk.copy(alpha = 0.75f),
-        cursorColor = HeroInk,
-    )
+    val fieldColors = appTextFieldColors()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = "Cédula de Identidad",
@@ -317,8 +296,8 @@ private fun CedulaPrefixDropdown(
             onClick = { expanded = true },
             modifier = Modifier.width(PREFIX_WIDTH_DP.dp).height(56.dp),
             shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-            color = HeroIceBlue,
-            border = BorderStroke(CARD_BORDER_DP.dp, HeroInk),
+            color = androidx.compose.ui.graphics.Color.Transparent,
+            border = BorderStroke(1.dp, HeroInk),
         ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),

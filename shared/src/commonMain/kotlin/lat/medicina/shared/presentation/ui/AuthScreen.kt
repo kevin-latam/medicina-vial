@@ -25,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import lat.medicina.shared.domain.model.AuthProvider
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.google
 import lat.medicina.shared.resources.github
@@ -119,15 +119,7 @@ fun AuthScreen(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = HeroInk),
                     singleLine = true,
                     enabled = !isLoading,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = HeroInk,
-                        unfocusedTextColor = HeroInk,
-                        focusedLabelColor = HeroInk,
-                        unfocusedLabelColor = HeroInk,
-                        cursorColor = HeroInk,
-                        focusedBorderColor = HeroInk,
-                        unfocusedBorderColor = HeroInk.copy(alpha = 0.75f)
-                    ),
+                    colors = appTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -139,15 +131,7 @@ fun AuthScreen(
                     singleLine = true,
                     enabled = !isLoading,
                     visualTransformation = PasswordVisualTransformation(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = HeroInk,
-                        unfocusedTextColor = HeroInk,
-                        focusedLabelColor = HeroInk,
-                        unfocusedLabelColor = HeroInk,
-                        cursorColor = HeroInk,
-                        focusedBorderColor = HeroInk,
-                        unfocusedBorderColor = HeroInk.copy(alpha = 0.75f)
-                    ),
+                    colors = appTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
