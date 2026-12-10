@@ -14,3 +14,5 @@ actual fun switchActiveAccount(userId: String): AccountStoreState = AccountStore
 actual fun signOutActiveAccount(): AccountStoreState = AccountStoreState()
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit = {}
 actual fun pushBrowserHistoryState(route: String) = Unit
+actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
+actual fun readInitialVerifyToken(): String? = null

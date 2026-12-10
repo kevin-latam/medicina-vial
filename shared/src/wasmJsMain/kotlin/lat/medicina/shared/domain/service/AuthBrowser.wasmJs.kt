@@ -91,3 +91,21 @@ actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit {
 actual fun pushBrowserHistoryState(route: String) {
     window.history.pushState(null, "", "#$route")
 }
+
+actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
+
+actual fun readInitialVerifyToken(): String? {
+    val hash = window.location.hash.removePrefix("#")
+    val query = when {
+        hash.startsWith("verify?") -> hash.substringAfter("verify?")
+        window.location.pathname.endsWith("/verify") -> window.location.search.removePrefix("?")
+        else -> ""
+    }
+    return query.split("&")
+        .mapNotNull { entry ->
+            val parts = entry.split("=", limit = 2)
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }
+        .toMap()["t"]
+        ?.takeIf { it.isNotBlank() }
+}
