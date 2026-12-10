@@ -68,6 +68,11 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 
+    // Compose UI/Foundation used by MainActivity to draw the system-bar strips
+    // (versions managed by the compose BOM declared below).
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.ui)
+
     // Dependency Injection (Koin Android)
     implementation(libs.koin.android)
 

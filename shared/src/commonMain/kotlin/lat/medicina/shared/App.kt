@@ -69,7 +69,7 @@ import lat.medicina.shared.presentation.ui.AuthScreen
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.IntroScreen
-import lat.medicina.shared.presentation.ui.MenuHamburgerIcon
+import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
@@ -84,10 +84,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private const val MAX_CONTENT_WIDTH_DP = 1680
 private const val MOBILE_BREAKPOINT_DP = 600
 private const val TOP_BAR_HEIGHT_DP = 60
-private const val HEADER_LOGO_WIDTH_MOBILE_DP = 120
-private const val HEADER_LOGO_WIDTH_DESKTOP_DP = 156
-private const val HEADER_LOGO_HEIGHT_DP = 44
-private const val ACTION_BUTTON_SIZE_DP = 40
+private const val HEADER_LOGO_HEIGHT_DP = 48
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
@@ -220,7 +217,11 @@ private fun AppContent(
                     Scaffold(modifier = modifier, containerColor = BabyBlue) { paddingValues ->
                         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
                             Column(modifier = Modifier.fillMaxSize().background(BabyBlue)) {
+                                val activeAccountEmail = accountStore.accounts
+                                    .find { it.userId == accountStore.activeUserId }
+                                    ?.email
                                 AppTopBar(
+                                    accountEmail = activeAccountEmail,
                                     onLogoClick = {
                                         navController.popBackStack<AppDestination.Home>(inclusive = false)
                                     },
@@ -267,7 +268,7 @@ private fun AppContent(
                                     onOpenCertificateFlow = openNewCertificateFlow,
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 )
-                                AppFooter()
+                                if (shouldShowAppFooter()) AppFooter()
                             }
                             if (showAuth) {
                                 AuthScreen(
@@ -289,15 +290,11 @@ private fun AppContent(
 @Suppress("FunctionNaming")
 @Composable
 private fun AppTopBar(
+    accountEmail: String?,
     onLogoClick: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val logoWidth = if (maxWidth < MOBILE_BREAKPOINT_DP.dp) {
-            HEADER_LOGO_WIDTH_MOBILE_DP.dp
-        } else {
-            HEADER_LOGO_WIDTH_DESKTOP_DP.dp
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,12 +304,19 @@ private fun AppTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val logoPainter = painterResource(Res.drawable.medicina_logo)
+            val logoIntrinsic = logoPainter.intrinsicSize
+            val logoAspect = if (logoIntrinsic.height > 0f) {
+                logoIntrinsic.width / logoIntrinsic.height
+            } else {
+                1f
+            }
             Image(
-                painter = painterResource(Res.drawable.medicina_logo),
+                painter = logoPainter,
                 contentDescription = "medicina.lat",
                 modifier = Modifier
-                    .width(logoWidth)
                     .height(HEADER_LOGO_HEIGHT_DP.dp)
+                    .width((HEADER_LOGO_HEIGHT_DP * logoAspect).dp)
                     .clickable(
                         interactionSource = null,
                         indication = null,
@@ -321,14 +325,10 @@ private fun AppTopBar(
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.CenterStart,
             )
-            IconButton(
+            AccountAvatarButton(
+                accountEmail = accountEmail,
                 onClick = onOpenDrawer,
-                modifier = Modifier
-                    .size(ACTION_BUTTON_SIZE_DP.dp)
-                    .clip(CircleShape),
-            ) {
-                MenuHamburgerIcon(tint = HeroInk, size = 24.dp)
-            }
+            )
         }
     }
 }
@@ -395,6 +395,9 @@ private fun AppMainNavHost(
         }
     }
 }
+
+/** Android renders its own dark system-bar strips and hides the in-app footer. */
+internal expect fun shouldShowAppFooter(): Boolean
 
 @Suppress("FunctionNaming")
 @Composable

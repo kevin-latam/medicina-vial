@@ -31,12 +31,11 @@ import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
 import lat.medicina.shared.domain.model.formatRemainingCountdown
 import lat.medicina.shared.domain.service.currentEpochMillis
 import lat.medicina.shared.presentation.VerifyCertificateUiState
-import lat.medicina.shared.presentation.ui.theme.DiscountGreen
 import lat.medicina.shared.presentation.ui.theme.HeroCream
+import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
-import lat.medicina.shared.presentation.ui.theme.StampRed
 
 private const val MAX_VERIFY_WIDTH_DP = 460
 private const val CARD_CORNER_DP = 16
@@ -66,7 +65,7 @@ fun VerifyCertificateScreen(
                 fontWeight = FontWeight.ExtraBold,
                 color = HeroInk,
             )
-            Surface(shape = RoundedCornerShape(PILL_CORNER_PERCENT), color = StampRed) {
+            Surface(shape = RoundedCornerShape(PILL_CORNER_PERCENT), color = HeroInk) {
                 Text(
                     text = "ERROR DE CONEXIÓN",
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
@@ -110,7 +109,7 @@ private fun VerifyResultContent(
         )
         Surface(
             shape = RoundedCornerShape(PILL_CORNER_PERCENT),
-            color = if (result.valid) DiscountGreen else StampRed,
+            color = if (result.valid) HeroDeepBlue else HeroInk,
         ) {
             Text(
                 text = if (result.valid) "CERTIFICADO VÁLIDO" else "NO VÁLIDO / VENCIDO",
@@ -202,7 +201,7 @@ private fun VerifyHolderMetadata(result: CertificateVerificationResult) {
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold,
-                    color = StampRed,
+                    color = HeroInk,
                 )
             }
         }

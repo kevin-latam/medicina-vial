@@ -2,10 +2,10 @@
 <resources>
     <style name="Theme.Medicina.Launcher" parent="Theme.Medicina">
         <!-- Splash screen background color -->
-        <item name="android:windowSplashScreenBackground">#FFCB7E</item>
+        <item name="android:windowSplashScreenBackground">#FF38A2D1</item>
         <!-- The icon to display in the center -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/in_launcher_padded</item>
         <!-- Background color behind the icon (if transparent) -->
-        <item name="android:windowSplashScreenIconBackgroundColor">#FFCB7E</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#FF38A2D1</item>
     </style>
 </resources>

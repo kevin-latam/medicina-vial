@@ -14,8 +14,9 @@ actual fun SystemBarColoring() {
         window?.let {
             SideEffect {
                 val controller = WindowCompat.getInsetsController(it, view)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
+                // The system-bar areas are filled with HeroInk (dark), so icons stay white.
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
             }
         }
     }

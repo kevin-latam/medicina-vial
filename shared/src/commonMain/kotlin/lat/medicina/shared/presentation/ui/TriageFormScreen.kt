@@ -45,7 +45,6 @@ import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CedulaPrefix
 import lat.medicina.shared.domain.model.CertificateGrade
-import lat.medicina.shared.domain.model.formatVes
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.ui.theme.HeroCream
@@ -54,7 +53,7 @@ import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
 
-private const val MAX_FORM_WIDTH_DP = 480
+private const val MAX_FORM_WIDTH_DP = 560
 private const val MOBILE_BREAKPOINT_DP = 600
 private const val CARD_CORNER_DP = 16
 private const val CARD_BORDER_DP = 2
@@ -91,7 +90,7 @@ fun TriageFormScreen(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isMobile = maxWidth < MOBILE_BREAKPOINT_DP.dp
-        val horizontalPad = if (isMobile) 16.dp else 32.dp
+        val horizontalPad = if (isMobile) 8.dp else 32.dp
 
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -122,7 +121,7 @@ fun TriageFormScreen(
                 }
             }
             TriageFormButtons(
-                payLabel = "Pagar ${formatVes(uiState.pricing.baseAmountVes)}",
+                nextLabel = "Siguiente",
                 onBack = actions.onBack,
                 onNext = actions.onNext,
                 modifier = Modifier
@@ -455,7 +454,7 @@ private fun SelectorFieldBox(label: String, onClick: () -> Unit) {
 @Suppress("FunctionNaming")
 @Composable
 private fun TriageFormButtons(
-    payLabel: String,
+    nextLabel: String,
     onBack: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
@@ -464,11 +463,14 @@ private fun TriageFormButtons(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedButton(
+        Button(
             onClick = onBack,
             shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
             modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = HeroInk),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = HeroCream,
+                contentColor = HeroInk,
+            ),
             border = BorderStroke(1.dp, HeroInk),
         ) {
             Text("Atrás", fontWeight = FontWeight.SemiBold)
@@ -479,7 +481,7 @@ private fun TriageFormButtons(
             modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HeroInk, contentColor = HeroCream),
         ) {
-            Text(payLabel, fontWeight = FontWeight.Bold)
+            Text(nextLabel, fontWeight = FontWeight.Bold)
         }
     }
 }
