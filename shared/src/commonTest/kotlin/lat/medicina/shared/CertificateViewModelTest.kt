@@ -11,17 +11,22 @@ import kotlinx.coroutines.test.setMain
 import lat.medicina.shared.data.cache.InMemoryCertificateCache
 import lat.medicina.shared.data.repository.MockCertificateRepository
 import lat.medicina.shared.domain.model.BiologicalSex
+import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CalendarDate
+import lat.medicina.shared.domain.model.CedulaPrefix
+import lat.medicina.shared.domain.model.CertificateGrade
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
 import lat.medicina.shared.domain.usecase.ReleaseCertificateUseCase
+import lat.medicina.shared.domain.usecase.RequestHomeExamDeliveryUseCase
 import lat.medicina.shared.domain.usecase.SubmitTriageAndReserveUseCase
 import lat.medicina.shared.domain.usecase.ValidateTriageRulesUseCase
 import lat.medicina.shared.domain.usecase.rules.MustHaveAgeRule
 import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateViewModel
+import lat.medicina.shared.presentation.TriageFormEvent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -66,6 +71,7 @@ class CertificateViewModelTest {
             submitTriageAndReserveUseCase = SubmitTriageAndReserveUseCase(validate, repo),
             processPaymentIntentUseCase = ProcessPaymentIntentUseCase(repo, cache),
             releaseCertificateUseCase = ReleaseCertificateUseCase(repo),
+            requestHomeExamDeliveryUseCase = RequestHomeExamDeliveryUseCase(repo),
             dateTimeProvider = fixedClock,
         )
     }
@@ -81,21 +87,32 @@ class CertificateViewModelTest {
         advanceUntilIdle()
         assertEquals(CertificateStep.TriageCapture, vm.uiState.value.step)
 
-        // Invalid DOB format shows field error
-        vm.onDobChange("bad-date")
+        // Missing name & invalid cedula show field errors
         vm.onSubmitTriage(userId = "user-1", accessToken = "tok-1")
-        assertNotNull(vm.uiState.value.dateOfBirthError)
+        assertNotNull(vm.uiState.value.fullNameError)
+        assertNotNull(vm.uiState.value.cedulaError)
 
-        // Future DOB rejected by MustHaveAgeRule
-        vm.onDobChange("2030-01-01")
-        vm.onSexSelect(BiologicalSex.MALE)
+        // Valid name + cedula with future birth year rejected by MustHaveAgeRule
+        vm.onTriageEvent(TriageFormEvent.FullNameChanged("García Pérez, Juan Carlos"))
+        vm.onTriageEvent(TriageFormEvent.CedulaPrefixSelected(CedulaPrefix.V))
+        vm.onTriageEvent(TriageFormEvent.CedulaDigitsChanged("16460141"))
+        vm.onTriageEvent(TriageFormEvent.BirthMonthSelected(1))
+        vm.onTriageEvent(TriageFormEvent.BirthYearSelected(2027))
+        vm.onTriageEvent(TriageFormEvent.SexSelected(BiologicalSex.MALE))
         vm.onSubmitTriage(userId = "user-1", accessToken = "tok-1")
         advanceUntilIdle()
         assertTrue(vm.uiState.value.step is CertificateStep.Rejected)
 
-        // Retry with valid DOB -> ProcessingPayment -> after 5s -> ActiveTemporary
+        // Retry with valid 05/1983 -> ProcessingPayment -> after 5s -> ActiveTemporary
         vm.onRetryFromError()
-        vm.onDobChange("1992-05-18")
+        vm.onTriageEvent(TriageFormEvent.BirthMonthSelected(5))
+        vm.onTriageEvent(TriageFormEvent.BirthYearSelected(1983))
+        vm.onTriageEvent(TriageFormEvent.BloodTypeSelected(BloodType.O_POS))
+        vm.onTriageEvent(TriageFormEvent.UsesGlassesSelected(true))
+        vm.onTriageEvent(TriageFormEvent.GradeSelected(CertificateGrade.GRADE_5))
+        assertEquals(BloodType.O_POS, vm.uiState.value.bloodType)
+        assertTrue(vm.uiState.value.usesGlasses)
+        assertEquals(CertificateGrade.GRADE_5, vm.uiState.value.certificateGrade)
         vm.onSubmitTriage(userId = "user-1", accessToken = "tok-1")
         advanceTimeBy(ONE_SECOND_MS)
         assertTrue(vm.uiState.value.step is CertificateStep.ProcessingPayment)
@@ -105,6 +122,8 @@ class CertificateViewModelTest {
         val activeStep = vm.uiState.value.step as? CertificateStep.ActiveTemporary
         assertNotNull(activeStep)
         assertEquals(CertificateStatus.ACTIVE_TEMP, activeStep.certificate.status)
+        assertEquals("GARCÍA PÉREZ, JUAN CARLOS", activeStep.certificate.holderFullName)
+        assertEquals("V 16.460.141", activeStep.certificate.holderCedula)
         assertNotNull(activeStep.certificate.pickupCode)
         assertNotNull(activeStep.certificate.passToken)
 
@@ -122,7 +141,11 @@ class CertificateViewModelTest {
         val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = FIVE_SECONDS_MS)
         val vm = buildViewModel(repo = repo)
 
-        vm.onDobChange("1990-01-10")
+        vm.onTriageEvent(TriageFormEvent.FullNameChanged("López, María"))
+        vm.onTriageEvent(TriageFormEvent.CedulaPrefixSelected(CedulaPrefix.E))
+        vm.onTriageEvent(TriageFormEvent.CedulaDigitsChanged("11926433"))
+        vm.onTriageEvent(TriageFormEvent.BirthMonthSelected(5))
+        vm.onTriageEvent(TriageFormEvent.BirthYearSelected(1983))
         vm.onSubmitTriage(userId = "user-2", accessToken = "tok-2")
         advanceTimeBy(ONE_SECOND_MS)
 

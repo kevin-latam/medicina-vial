@@ -1,8 +1,11 @@
+@file:Suppress("TooManyFunctions")
+
 package lat.medicina.shared.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -11,27 +14,37 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.CalendarDate
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateStatus
+import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.TriageRequest
+import lat.medicina.shared.domain.model.formatCedulaOrNull
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
 import lat.medicina.shared.domain.usecase.ReleaseCertificateUseCase
+import lat.medicina.shared.domain.usecase.RequestHomeExamDeliveryUseCase
 import lat.medicina.shared.domain.usecase.ReserveCertificateResult
 import lat.medicina.shared.domain.usecase.SubmitTriageAndReserveUseCase
 
 private const val PAYMENT_SIMULATION_MESSAGE = "Procesando pago… (simulación)"
-private const val DOB_FORMAT_ERROR = "Ingresa una fecha válida en formato AAAA-MM-DD"
+private const val FULL_NAME_ERROR = "Ingresa apellidos y nombres completos"
+private const val CEDULA_ERROR = "Ingresa un número de cédula válido (5 a 9 dígitos)"
 private const val SIGN_IN_REQUIRED_MESSAGE = "Inicia sesión con Google para obtener tu certificado temporal"
+private const val MIN_NAME_LENGTH = 3
+private const val FIRST_DAY_OF_MONTH = 1
+private const val MIN_ADDRESS_LENGTH = 5
+private const val MIN_WHATSAPP_DIGITS = 7
+private const val HOME_EXAM_MOCK_PAY_DELAY_MS = 2_500L
+private const val HOME_EXAM_FEE_USD = 15
 
 class CertificateViewModel(
     private val loadCertificateUseCase: LoadCertificateUseCase,
     private val submitTriageAndReserveUseCase: SubmitTriageAndReserveUseCase,
     private val processPaymentIntentUseCase: ProcessPaymentIntentUseCase,
     private val releaseCertificateUseCase: ReleaseCertificateUseCase,
+    private val requestHomeExamDeliveryUseCase: RequestHomeExamDeliveryUseCase,
     private val dateTimeProvider: DateTimeProvider,
 ) : ViewModel() {
 
@@ -43,6 +56,83 @@ class CertificateViewModel(
 
     private var paymentJob: Job? = null
     private var attemptCounter: Int = 0
+
+    fun onStartNewCertificate() {
+        paymentJob?.cancel()
+        _uiState.update {
+            it.copy(
+                step = CertificateStep.TriageCapture,
+                fullNameError = null,
+                cedulaError = null,
+                activeCertId = null,
+                activeIdempotencyKey = null,
+                homeExam = HomeExamUiState(deliveryAmountVes = it.pricing.deliveryAmountVes),
+            )
+        }
+        viewModelScope.launch {
+            requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
+                _uiState.update {
+                    it.copy(
+                        pricing = pricing,
+                        homeExam = it.homeExam.copy(deliveryAmountVes = pricing.deliveryAmountVes),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onOpenCertificateList(userId: String?, accessToken: String?) {
+        if (userId.isNullOrBlank()) {
+            onStartNewCertificate()
+            return
+        }
+        paymentJob?.cancel()
+        _uiState.update { it.copy(step = CertificateStep.Loading) }
+        viewModelScope.launch {
+            requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
+                _uiState.update {
+                    it.copy(
+                        pricing = pricing,
+                        homeExam = it.homeExam.copy(deliveryAmountVes = pricing.deliveryAmountVes),
+                    )
+                }
+            }
+            loadCertificateUseCase.loadAll(userId = userId, accessToken = accessToken).fold(
+                onSuccess = { list ->
+                    _uiState.update { it.copy(step = CertificateStep.CertificateList(list)) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            step = CertificateStep.Error(
+                                message = error.message ?: "No se pudieron cargar tus certificados",
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun onSelectCertificate(certificate: CertificateEntitlement, accessToken: String?) {
+        _uiState.update {
+            it.copy(
+                step = certificate.toCertificateStep(isOfflineCache = false),
+                activeCertId = certificate.certId,
+                homeExam = HomeExamUiState(deliveryAmountVes = it.pricing.deliveryAmountVes),
+            )
+        }
+        if (!accessToken.isNullOrBlank()) {
+            viewModelScope.launch {
+                val existing = requestHomeExamDeliveryUseCase
+                    .loadExisting(accessToken, certificate.certId)
+                    .getOrNull()
+                if (existing != null) {
+                    _uiState.update { it.copy(homeExam = it.homeExam.copy(delivery = existing)) }
+                }
+            }
+        }
+    }
 
     fun onLoadEntitlement(userId: String?, accessToken: String?) {
         if (userId.isNullOrBlank()) {
@@ -59,15 +149,29 @@ class CertificateViewModel(
         paymentJob?.cancel()
         _uiState.update { it.copy(step = CertificateStep.Loading) }
         viewModelScope.launch {
+            requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
+                _uiState.update {
+                    it.copy(
+                        pricing = pricing,
+                        homeExam = it.homeExam.copy(deliveryAmountVes = pricing.deliveryAmountVes),
+                    )
+                }
+            }
             val result = loadCertificateUseCase(userId = userId, accessToken = accessToken)
             result.fold(
                 onSuccess = { loaded ->
                     val entitlement = loaded.entitlement
                     if (entitlement != null) {
+                        val existingDelivery = if (!accessToken.isNullOrBlank()) {
+                            requestHomeExamDeliveryUseCase.loadExisting(accessToken, entitlement.certId).getOrNull()
+                        } else {
+                            null
+                        }
                         _uiState.update {
                             it.copy(
                                 step = entitlement.toCertificateStep(loaded.isFromOfflineCache),
                                 activeCertId = entitlement.certId,
+                                homeExam = it.homeExam.copy(delivery = existingDelivery ?: it.homeExam.delivery),
                             )
                         }
                     } else {
@@ -87,17 +191,29 @@ class CertificateViewModel(
         }
     }
 
-    fun onDobChange(raw: String) {
-        _uiState.update {
-            it.copy(
-                dateOfBirthInput = raw,
-                dateOfBirthError = null,
-            )
+    fun onTriageEvent(event: TriageFormEvent) {
+        _uiState.update { state ->
+            when (event) {
+                is TriageFormEvent.FullNameChanged -> state.copy(
+                    fullNameInput = event.value,
+                    fullNameError = null,
+                )
+                is TriageFormEvent.CedulaPrefixSelected -> state.copy(
+                    cedulaPrefix = event.prefix,
+                    cedulaError = null,
+                )
+                is TriageFormEvent.CedulaDigitsChanged -> state.copy(
+                    cedulaDigitsInput = event.digits,
+                    cedulaError = null,
+                )
+                is TriageFormEvent.BirthMonthSelected -> state.copy(birthMonth = event.month)
+                is TriageFormEvent.BirthYearSelected -> state.copy(birthYear = event.year)
+                is TriageFormEvent.SexSelected -> state.copy(selectedSex = event.sex)
+                is TriageFormEvent.BloodTypeSelected -> state.copy(bloodType = event.bloodType)
+                is TriageFormEvent.UsesGlassesSelected -> state.copy(usesGlasses = event.usesGlasses)
+                is TriageFormEvent.GradeSelected -> state.copy(certificateGrade = event.grade)
+            }
         }
-    }
-
-    fun onSexSelect(sex: BiologicalSex) {
-        _uiState.update { it.copy(selectedSex = sex) }
     }
 
     fun onSubmitTriage(userId: String?, accessToken: String?) {
@@ -109,17 +225,34 @@ class CertificateViewModel(
         }
 
         val state = _uiState.value
-        val parsedDob = CalendarDate.parseIsoOrNull(state.dateOfBirthInput)
-        if (parsedDob == null) {
-            _uiState.update { it.copy(dateOfBirthError = DOB_FORMAT_ERROR) }
+        val trimmedName = state.fullNameInput.trim()
+        val formattedCedula = formatCedulaOrNull(state.cedulaPrefix, state.cedulaDigitsInput)
+        if (trimmedName.length < MIN_NAME_LENGTH || formattedCedula == null) {
+            _uiState.update {
+                it.copy(
+                    fullNameError = if (trimmedName.length < MIN_NAME_LENGTH) FULL_NAME_ERROR else null,
+                    cedulaError = if (formattedCedula == null) CEDULA_ERROR else null,
+                )
+            }
             return
         }
 
         val idempotencyKey = state.activeIdempotencyKey
             ?: buildIdempotencyKey(userId, dateTimeProvider.nowEpochMs(), ++attemptCounter)
         val request = TriageRequest(
-            dateOfBirth = parsedDob,
+            dateOfBirth = CalendarDate(
+                year = state.birthYear,
+                month = state.birthMonth,
+                day = FIRST_DAY_OF_MONTH,
+            ),
             sex = state.selectedSex,
+            fullName = trimmedName.uppercase(),
+            cedula = formattedCedula,
+            answers = mapOf(
+                "blood_type" to state.bloodType.name,
+                "uses_glasses" to if (state.usesGlasses) "SI" else "NO",
+                "certificate_grade" to state.certificateGrade.number.toString(),
+            ),
         )
 
         paymentJob?.cancel()
@@ -169,11 +302,88 @@ class CertificateViewModel(
         _effects.tryEmit(CertificateEffect.ShowSnackbar("Código de retiro copiado: $code"))
     }
 
+    fun onHomeExamEvent(event: HomeExamEvent, accessToken: String?) {
+        when (event) {
+            is HomeExamEvent.ToggleExpanded -> _uiState.update {
+                it.copy(homeExam = it.homeExam.copy(isExpanded = event.checked, errorMessage = null))
+            }
+            is HomeExamEvent.CitySelected -> _uiState.update {
+                it.copy(homeExam = it.homeExam.copy(selectedCity = event.city, errorMessage = null))
+            }
+            is HomeExamEvent.AddressChanged -> _uiState.update {
+                it.copy(homeExam = it.homeExam.copy(addressInput = event.address, errorMessage = null))
+            }
+            is HomeExamEvent.WhatsappChanged -> _uiState.update {
+                it.copy(homeExam = it.homeExam.copy(whatsappInput = event.whatsapp, errorMessage = null))
+            }
+            HomeExamEvent.SubmitAndPay -> submitHomeExamDelivery(accessToken)
+        }
+    }
+
+    private fun submitHomeExamDelivery(accessToken: String?) {
+        val state = _uiState.value
+        val certId = state.activeCertId
+        val address = state.homeExam.addressInput.trim()
+        val whatsapp = state.homeExam.whatsappInput.trim()
+        val digitsCount = whatsapp.count { it.isDigit() }
+        val validationError = when {
+            certId.isNullOrBlank() || accessToken.isNullOrBlank() -> SIGN_IN_REQUIRED_MESSAGE
+            address.length < MIN_ADDRESS_LENGTH -> "Ingresa una dirección completa para el domicilio"
+            digitsCount < MIN_WHATSAPP_DIGITS -> "Ingresa un número de WhatsApp válido"
+            else -> null
+        }
+        if (validationError != null) {
+            _uiState.update { it.copy(homeExam = it.homeExam.copy(errorMessage = validationError)) }
+            return
+        }
+
+        val activeStep = state.step as? CertificateStep.ActiveTemporary ?: return
+        val activeCert = activeStep.certificate
+        val optimistic = HomeExamDelivery(
+            deliveryId = "pending-$certId",
+            certId = requireNotNull(certId),
+            holderFullName = activeCert.holderFullName,
+            holderCedula = activeCert.holderCedula,
+            city = state.homeExam.selectedCity,
+            address = address,
+            whatsappNumber = whatsapp,
+            feeUsd = HOME_EXAM_FEE_USD,
+            feeVes = state.pricing.deliveryAmountVes,
+            paid = true,
+            status = "SCHEDULED_PENDING",
+        )
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    step = CertificateStep.ProcessingPayment("Procesando pago de domicilio… (simulación)"),
+                    homeExam = it.homeExam.copy(isProcessingPayment = true, errorMessage = null),
+                )
+            }
+            delay(HOME_EXAM_MOCK_PAY_DELAY_MS)
+            _uiState.update {
+                it.copy(
+                    step = CertificateStep.ActiveTemporary(activeCert, isOfflineCache = activeStep.isOfflineCache),
+                    homeExam = it.homeExam.copy(isProcessingPayment = false, isExpanded = false, delivery = optimistic),
+                )
+            }
+            requestHomeExamDeliveryUseCase(
+                accessToken = requireNotNull(accessToken),
+                certId = certId,
+                city = state.homeExam.selectedCity,
+                address = address,
+                whatsappNumber = whatsapp,
+            ).onSuccess { persisted ->
+                _uiState.update { it.copy(homeExam = it.homeExam.copy(delivery = persisted)) }
+            }
+        }
+    }
+
     fun onRetryFromError() {
         _uiState.update {
             it.copy(
                 step = CertificateStep.TriageCapture,
-                dateOfBirthError = null,
+                fullNameError = null,
+                cedulaError = null,
                 activeIdempotencyKey = null,
             )
         }

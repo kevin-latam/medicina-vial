@@ -11,15 +11,23 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import lat.medicina.shared.data.remote.dto.HomeExamDeliveryDto
+import lat.medicina.shared.data.remote.dto.HomeExamEdgeRequestDto
 import lat.medicina.shared.data.remote.dto.PaymentIntentCheckRequestDto
 import lat.medicina.shared.data.remote.dto.ReleaseCertificateRpcRequestDto
 import lat.medicina.shared.data.remote.dto.ReserveCertificateRpcResponseDto
+import lat.medicina.shared.data.remote.dto.ServicePricingRowDto
 import lat.medicina.shared.data.remote.dto.UserCertificateViewDto
+import lat.medicina.shared.data.remote.dto.VerifyPassRpcRequestDto
+import lat.medicina.shared.data.remote.dto.VerifyPassRpcResponseDto
 import lat.medicina.shared.data.remote.dto.toDomain
 import lat.medicina.shared.data.remote.dto.toReserveRpcRequest
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateReservation
+import lat.medicina.shared.domain.model.CertificateVerificationResult
+import lat.medicina.shared.domain.model.HomeExamDelivery
+import lat.medicina.shared.domain.model.ServicePricing
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.repository.CertificateRepository
 
@@ -33,17 +41,20 @@ class SupabaseCertificateRepository(
 
     override suspend fun findActiveForCurrentUser(
         accessToken: String,
-    ): Result<CertificateEntitlement?> = safeSuspend {
+    ): Result<CertificateEntitlement?> = findAllForCurrentUser(accessToken).map { it.firstOrNull() }
+
+    override suspend fun findAllForCurrentUser(
+        accessToken: String,
+    ): Result<List<CertificateEntitlement>> = safeSuspend {
         val rows = client.get("$baseUrl/rest/v1/user_certificates_view") {
             header("apikey", config.publishableKey)
             header("Authorization", "Bearer $accessToken")
             url {
                 parameters.append("select", "*")
                 parameters.append("order", "issued_at_epoch_ms.desc")
-                parameters.append("limit", "1")
             }
         }.body<List<UserCertificateViewDto>>()
-        rows.firstOrNull()?.toDomain()
+        rows.map { it.toDomain() }
     }
 
     override suspend fun reserve(
@@ -96,6 +107,77 @@ class SupabaseCertificateRepository(
         if (!response.status.isSuccess()) {
             error("No se pudo liberar la reserva (${response.status.value}): ${response.bodyAsText()}")
         }
+    }
+
+    override suspend fun verifyPassToken(
+        passToken: String,
+    ): Result<CertificateVerificationResult> = safeSuspend {
+        val response = client.post("$baseUrl/rest/v1/rpc/verify_certificate_pass") {
+            header("apikey", config.publishableKey)
+            contentType(ContentType.Application.Json)
+            setBody(VerifyPassRpcRequestDto(passToken = passToken))
+        }
+        if (!response.status.isSuccess()) {
+            error("No se pudo verificar el certificado (${response.status.value}): ${response.bodyAsText()}")
+        }
+        response.body<VerifyPassRpcResponseDto>().toDomain()
+    }
+
+    override suspend fun getServicePricing(): Result<ServicePricing> = safeSuspend {
+        val rows = client.get("$baseUrl/rest/v1/service_pricing") {
+            header("apikey", config.publishableKey)
+            url {
+                parameters.append("select", "code,amount_ves")
+            }
+        }.body<List<ServicePricingRowDto>>()
+        val defaults = ServicePricing()
+        val byCode = rows.associate { it.code to it.amountVes }
+        ServicePricing(
+            baseAmountVes = byCode["base"] ?: defaults.baseAmountVes,
+            deliveryAmountVes = byCode["delivery"] ?: defaults.deliveryAmountVes,
+        )
+    }
+
+    override suspend fun findHomeExamDelivery(
+        accessToken: String,
+        certId: String,
+    ): Result<HomeExamDelivery?> = safeSuspend {
+        val rows = client.get("$baseUrl/rest/v1/home_exam_deliveries") {
+            header("apikey", config.publishableKey)
+            header("Authorization", "Bearer $accessToken")
+            url {
+                parameters.append("select", "*")
+                parameters.append("cert_id", "eq.$certId")
+                parameters.append("limit", "1")
+            }
+        }.body<List<HomeExamDeliveryDto>>()
+        rows.firstOrNull()?.toDomain()
+    }
+
+    override suspend fun requestHomeExamDelivery(
+        accessToken: String,
+        certId: String,
+        city: String,
+        address: String,
+        whatsappNumber: String,
+    ): Result<HomeExamDelivery> = safeSuspend {
+        val response = client.post("$baseUrl/functions/v1/certificate-payment-intent") {
+            header("apikey", config.publishableKey)
+            header("Authorization", "Bearer $accessToken")
+            contentType(ContentType.Application.Json)
+            setBody(
+                HomeExamEdgeRequestDto(
+                    certId = certId,
+                    city = city,
+                    address = address,
+                    whatsappNumber = whatsappNumber,
+                ),
+            )
+        }
+        if (!response.status.isSuccess()) {
+            error("No se pudo registrar el examen a domicilio (${response.status.value}): ${response.bodyAsText()}")
+        }
+        response.body<HomeExamDeliveryDto>().toDomain()
     }
 
     private suspend inline fun <T> safeSuspend(block: () -> T): Result<T> =

@@ -128,6 +128,8 @@ actual fun pushBrowserHistoryState(route: String) = Unit
 actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit =
     AndroidAuthBrowserBridge.addListener(onToken)
 
+actual fun readInitialVerifyToken(): String? = null
+
 private fun persistAccountStore(state: AccountStoreState, activeToken: String?) {
     val editor = AndroidAuthBrowserBridge.prefsOrNull()?.edit() ?: return
     editor.putString(KEY_ACCOUNTS, authJson.encodeToString(state))

@@ -24,6 +24,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -31,16 +36,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateStatus
+import lat.medicina.shared.domain.model.computeCountdownParts
+import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
+import lat.medicina.shared.domain.service.currentEpochMillis
+import lat.medicina.shared.domain.service.getBrowserOrigin
+import lat.medicina.shared.presentation.HomeExamEvent
+import lat.medicina.shared.presentation.HomeExamUiState
 import lat.medicina.shared.presentation.ui.theme.DiscountGreen
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
+import lat.medicina.shared.presentation.ui.theme.StampRed
 
-private const val MAX_CERT_WIDTH_DP = 540
+private const val MAX_CERT_WIDTH_DP = 460
 private const val CARD_CORNER_DP = 16
 private const val BORDER_DP = 2
 private const val CONTENT_PADDING_DP = 16
@@ -48,9 +61,12 @@ private const val VERTICAL_OUTER_PADDING_DP = 24
 private const val SECTION_GAP_DP = 14
 private const val PICKUP_LETTER_SPACING_SP = 4
 private const val PILL_CORNER_PERCENT = 50
+private const val COUNTDOWN_TICK_MS = 1_000L
+private const val TWO_DIGIT_PAD = 2
 
 data class CertificateScreenActions(
     val onCopyPickupCode: (String) -> Unit,
+    val onHomeExamEvent: (HomeExamEvent) -> Unit = {},
     val onRefresh: () -> Unit,
     val onBackHome: () -> Unit,
 )
@@ -62,6 +78,7 @@ fun CertificateScreen(
     isOfflineCache: Boolean,
     actions: CertificateScreenActions,
     modifier: Modifier = Modifier,
+    homeExamState: HomeExamUiState = HomeExamUiState(),
 ) {
     Column(
         modifier = modifier
@@ -72,8 +89,8 @@ fun CertificateScreen(
     ) {
         Card(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = MAX_CERT_WIDTH_DP.dp),
+                .widthIn(max = MAX_CERT_WIDTH_DP.dp)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(CARD_CORNER_DP.dp),
             colors = CardDefaults.cardColors(containerColor = HeroCream),
             border = BorderStroke(BORDER_DP.dp, HeroInk),
@@ -83,6 +100,7 @@ fun CertificateScreen(
                 CertificateCardContent(
                     certificate = certificate,
                     isOfflineCache = isOfflineCache,
+                    homeExamState = homeExamState,
                     actions = actions,
                 )
             }
@@ -95,6 +113,7 @@ fun CertificateScreen(
 private fun CertificateCardContent(
     certificate: CertificateEntitlement,
     isOfflineCache: Boolean,
+    homeExamState: HomeExamUiState,
     actions: CertificateScreenActions,
 ) {
     val isPhysicalClaimed = certificate.status == CertificateStatus.PHYSICAL_CLAIMED
@@ -104,22 +123,33 @@ private fun CertificateCardContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CertificateHeader(isPhysicalClaimed = isPhysicalClaimed, isOfflineCache = isOfflineCache)
+        if (!isPhysicalClaimed && certificate.entitlementExpiresAtEpochMs != null) {
+            TempValidityCountdownBadge(expiresAtEpochMs = certificate.entitlementExpiresAtEpochMs)
+        }
+        CertificateHolderSummary(certificate = certificate)
         HorizontalDivider(color = HeroInk.copy(alpha = 0.25f))
         certificate.passToken?.let { token ->
-            QrCodeCanvas(payload = token)
+            val origin = getBrowserOrigin().takeIf { it.startsWith("http") } ?: "https://medicina.lat"
+            QrCodeCanvas(payload = "$origin/#verify?t=$token")
             Text(
-                text = "Pase digital firmado · Válido para circulación temporal en calle",
+                text = "Pase digital firmado · Escanea el QR para verificar validez en calle",
                 style = MaterialTheme.typography.labelSmall,
                 color = InkMuted,
                 textAlign = TextAlign.Center,
             )
         }
-        if (!isPhysicalClaimed && !certificate.pickupCode.isNullOrBlank()) {
-            PickupCodeSection(
-                pickupCode = certificate.pickupCode,
-                officeAddress = certificate.officeAddress,
-                pickupInstructions = certificate.pickupInstructions,
-                onCopyPickupCode = actions.onCopyPickupCode,
+        if (!isPhysicalClaimed) {
+            if (!certificate.pickupCode.isNullOrBlank()) {
+                PickupCodeSection(
+                    pickupCode = certificate.pickupCode,
+                    officeAddress = certificate.officeAddress,
+                    pickupInstructions = certificate.pickupInstructions,
+                    onCopyPickupCode = actions.onCopyPickupCode,
+                )
+            }
+            HomeExamSection(
+                state = homeExamState,
+                onEvent = actions.onHomeExamEvent,
             )
         } else {
             Text(
@@ -132,6 +162,138 @@ private fun CertificateCardContent(
         }
         HorizontalDivider(color = HeroInk.copy(alpha = 0.25f))
         CertificateFooterButtons(onBackHome = actions.onBackHome, onRefresh = actions.onRefresh)
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun CertificateHolderSummary(certificate: CertificateEntitlement) {
+    val validUntil = certificate.entitlementExpiresAtEpochMs?.let(::formatEpochMsAsDdMmYyyy)
+    if (certificate.holderFullName.isBlank() && certificate.holderCedula.isBlank() && validUntil == null) return
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = PaperVariant,
+        border = BorderStroke(1.dp, HeroInk),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (certificate.holderFullName.isNotBlank()) {
+                Text(
+                    text = certificate.holderFullName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = HeroInk,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (certificate.holderCedula.isNotBlank()) {
+                Text(
+                    text = "C.I. ${certificate.holderCedula}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = HeroInk,
+                )
+            }
+            if (validUntil != null) {
+                Text(
+                    text = "Válido hasta: $validUntil (30 días temporal)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkMuted,
+                )
+            }
+        }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun TempValidityCountdownBadge(expiresAtEpochMs: Long) {
+    var nowMs by remember { mutableLongStateOf(currentEpochMillis()) }
+    LaunchedEffect(expiresAtEpochMs) {
+        while (true) {
+            nowMs = currentEpochMillis()
+            delay(COUNTDOWN_TICK_MS)
+        }
+    }
+    val parts = computeCountdownParts(expiresAtEpochMs = expiresAtEpochMs, nowEpochMs = nowMs)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = StampRed,
+        border = BorderStroke(1.5.dp, HeroInk),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "VALIDEZ TEMPORAL RESTANTE (30 DÍAS)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = HeroCream,
+            )
+            if (parts.isExpired) {
+                Text(
+                    text = "VENCIDO",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = HeroCream,
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CountdownUnitBox(parts.days.toString().padStart(TWO_DIGIT_PAD, '0'), "DÍAS", Modifier.weight(1f))
+                    CountdownUnitBox(parts.hours.toString().padStart(TWO_DIGIT_PAD, '0'), "HRS", Modifier.weight(1f))
+                    CountdownUnitBox(parts.minutes.toString().padStart(TWO_DIGIT_PAD, '0'), "MIN", Modifier.weight(1f))
+                    CountdownUnitBox(parts.seconds.toString().padStart(TWO_DIGIT_PAD, '0'), "SEG", Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun CountdownUnitBox(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = HeroInk,
+        border = BorderStroke(1.dp, HeroCream.copy(alpha = 0.45f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.ExtraBold,
+                color = HeroCream,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = HeroCream.copy(alpha = 0.8f),
+            )
+        }
     }
 }
 

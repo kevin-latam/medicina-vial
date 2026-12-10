@@ -82,3 +82,19 @@ fun UserAccountIcon(
         )
     }
 }
+
+@Suppress("FunctionNaming", "MagicNumber")
+@Composable
+fun DropdownChevronIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = HeroInk,
+) {
+    Canvas(modifier = modifier.size(12.dp)) {
+        val stroke = 2f.dp.toPx()
+        val midX = size.width / 2f
+        val topY = size.height * 0.3f
+        val botY = size.height * 0.72f
+        drawLine(tint, Offset(size.width * 0.15f, topY), Offset(midX, botY), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(midX, botY), Offset(size.width * 0.85f, topY), stroke, StrokeCap.Round)
+    }
+}

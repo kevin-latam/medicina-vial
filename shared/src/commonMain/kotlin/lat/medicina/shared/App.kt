@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,14 +51,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
 import lat.medicina.shared.domain.service.addBrowserPopStateListener
 import lat.medicina.shared.domain.service.pushBrowserHistoryState
+import lat.medicina.shared.domain.service.readInitialVerifyToken
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateEffect
-import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateViewModel
+import lat.medicina.shared.presentation.VerifyCertificateUiState
+import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import lat.medicina.shared.presentation.navigation.AppDestination
 import lat.medicina.shared.presentation.ui.AppDrawerActions
 import lat.medicina.shared.presentation.ui.AppDrawerSheet
@@ -66,6 +70,7 @@ import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.IntroScreen
 import lat.medicina.shared.presentation.ui.MenuHamburgerIcon
+import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
 import lat.medicina.shared.presentation.ui.theme.HeroCream
@@ -102,10 +107,17 @@ private fun AppContent(
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = koinViewModel(),
     certificateViewModel: CertificateViewModel = koinViewModel(),
+    verifyViewModel: VerifyCertificateViewModel = koinViewModel(),
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val accountStore by authViewModel.accountStore.collectAsStateWithLifecycle()
     val certificateState by certificateViewModel.uiState.collectAsStateWithLifecycle()
+    val verifyState by verifyViewModel.uiState.collectAsStateWithLifecycle()
+    val initialVerifyToken = remember { readInitialVerifyToken() }
+    val startDestination: AppDestination = remember(initialVerifyToken) {
+        if (!initialVerifyToken.isNullOrBlank()) AppDestination.Verify(initialVerifyToken)
+        else AppDestination.Home
+    }
     val clipboardManager = LocalClipboardManager.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -116,8 +128,6 @@ private fun AppContent(
 
     val activeUserId = accountStore.activeUserId
         ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
-    val hasActiveCertificate = certificateState.step is CertificateStep.ActiveTemporary ||
-        certificateState.step is CertificateStep.PhysicalClaimed
 
     LaunchedEffect(certificateViewModel) {
         certificateViewModel.effects.collect { effect ->
@@ -146,11 +156,21 @@ private fun AppContent(
         onDispose(removeListener)
     }
 
-    val openCertificateFlow: () -> Unit = {
+    val openNewCertificateFlow: () -> Unit = {
         if (activeUserId == null) {
             showAuth = true
         } else {
-            certificateViewModel.onLoadEntitlement(
+            certificateViewModel.onStartNewCertificate()
+            navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
+            pushBrowserHistoryState(AppDestination.Certificate.browserPath())
+        }
+    }
+
+    val openCertificateList: () -> Unit = {
+        if (activeUserId == null) {
+            showAuth = true
+        } else {
+            certificateViewModel.onOpenCertificateList(
                 userId = activeUserId,
                 accessToken = authViewModel.activeAccessToken(),
             )
@@ -167,7 +187,6 @@ private fun AppContent(
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         AppDrawerSheet(
                             accountStore = accountStore,
-                            hasActiveCertificate = hasActiveCertificate,
                             isHomeSelected = isHomeSelected,
                             actions = AppDrawerActions(
                                 onGoHome = {
@@ -176,7 +195,7 @@ private fun AppContent(
                                 },
                                 onOpenCertificate = {
                                     scope.launch { drawerState.close() }
-                                    openCertificateFlow()
+                                    openCertificateList()
                                 },
                                 onOpenSignIn = {
                                     scope.launch { drawerState.close() }
@@ -210,11 +229,20 @@ private fun AppContent(
                                 val token = authViewModel.activeAccessToken()
                                 AppMainNavHost(
                                     navController = navController,
+                                    startDestination = startDestination,
                                     isAuthLoading = authState is AuthUiState.Loading,
                                     certificateState = certificateState,
+                                    verifyState = verifyState,
+                                    onVerifyToken = verifyViewModel::verify,
                                     certificateActions = CertificateFlowActions(
-                                        onDobChange = certificateViewModel::onDobChange,
-                                        onSexSelect = certificateViewModel::onSexSelect,
+                                        onTriageEvent = certificateViewModel::onTriageEvent,
+                                        onHomeExamEvent = { event ->
+                                            certificateViewModel.onHomeExamEvent(event, token)
+                                        },
+                                        onSelectCertificate = { cert ->
+                                            certificateViewModel.onSelectCertificate(cert, token)
+                                        },
+                                        onNewCertificate = certificateViewModel::onStartNewCertificate,
                                         onSubmitTriage = {
                                             certificateViewModel.onSubmitTriage(
                                                 userId = activeUserId,
@@ -236,7 +264,7 @@ private fun AppContent(
                                             navController.popBackStack<AppDestination.Home>(inclusive = false)
                                         },
                                     ),
-                                    onOpenCertificateFlow = openCertificateFlow,
+                                    onOpenCertificateFlow = openNewCertificateFlow,
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 )
                                 AppFooter()
@@ -309,8 +337,11 @@ private fun AppTopBar(
 @Composable
 private fun AppMainNavHost(
     navController: NavHostController,
+    startDestination: AppDestination,
     isAuthLoading: Boolean,
     certificateState: lat.medicina.shared.presentation.CertificateUiState,
+    verifyState: VerifyCertificateUiState,
+    onVerifyToken: (String) -> Unit,
     certificateActions: CertificateFlowActions,
     onOpenCertificateFlow: () -> Unit,
     modifier: Modifier = Modifier,
@@ -327,7 +358,7 @@ private fun AppMainNavHost(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = AppDestination.Home,
+                startDestination = startDestination,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 composable<AppDestination.Home> {
@@ -340,6 +371,24 @@ private fun AppMainNavHost(
                     CertificateFlowScreen(
                         uiState = certificateState,
                         actions = certificateActions,
+                    )
+                }
+                composable<AppDestination.Verify> { backStackEntry ->
+                    val route = backStackEntry.toRoute<AppDestination.Verify>()
+                    val currentOnVerify by rememberUpdatedState(onVerifyToken)
+                    LaunchedEffect(route.token) {
+                        currentOnVerify(route.token)
+                    }
+                    VerifyCertificateScreen(
+                        uiState = verifyState,
+                        onRetry = { currentOnVerify(route.token) },
+                        onGoHome = {
+                            navController.navigate(AppDestination.Home) {
+                                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                            pushBrowserHistoryState(AppDestination.Home.browserPath())
+                        },
                     )
                 }
             }

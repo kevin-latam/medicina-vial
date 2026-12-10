@@ -22,19 +22,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import lat.medicina.shared.domain.model.BiologicalSex
+import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateUiState
+import lat.medicina.shared.presentation.HomeExamEvent
+import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.StampRed
 
-private const val MAX_CARD_WIDTH_DP = 520
+private const val MAX_CARD_WIDTH_DP = 460
 private const val CARD_PADDING_DP = 24
 
 data class CertificateFlowActions(
-    val onDobChange: (String) -> Unit,
-    val onSexSelect: (BiologicalSex) -> Unit,
+    val onTriageEvent: (TriageFormEvent) -> Unit,
+    val onHomeExamEvent: (HomeExamEvent) -> Unit = {},
+    val onSelectCertificate: (CertificateEntitlement) -> Unit = {},
+    val onNewCertificate: () -> Unit = {},
     val onSubmitTriage: () -> Unit,
     val onCancelPayment: () -> Unit,
     val onCopyPickupCode: (String) -> Unit,
@@ -61,6 +65,7 @@ fun CertificateFlowScreen(
 ) {
     val certActions = CertificateScreenActions(
         onCopyPickupCode = actions.onCopyPickupCode,
+        onHomeExamEvent = actions.onHomeExamEvent,
         onRefresh = actions.onRefresh,
         onBackHome = actions.onBackHome,
     )
@@ -70,15 +75,19 @@ fun CertificateFlowScreen(
             modifier = modifier,
         )
         is CertificateStep.TriageCapture -> TriageFormScreen(
-            dateOfBirthInput = uiState.dateOfBirthInput,
-            dateOfBirthError = uiState.dateOfBirthError,
-            selectedSex = uiState.selectedSex,
+            uiState = uiState,
             actions = TriageFormActions(
-                onDobChange = actions.onDobChange,
-                onSexSelect = actions.onSexSelect,
+                onEvent = actions.onTriageEvent,
                 onNext = actions.onSubmitTriage,
                 onBack = actions.onBackHome,
             ),
+            modifier = modifier,
+        )
+        is CertificateStep.CertificateList -> CertificateListScreen(
+            certificates = step.certificates,
+            onSelectCertificate = actions.onSelectCertificate,
+            onNewCertificate = actions.onNewCertificate,
+            onBackHome = actions.onBackHome,
             modifier = modifier,
         )
         is CertificateStep.ProcessingPayment -> PaymentPendingContent(
@@ -91,6 +100,7 @@ fun CertificateFlowScreen(
             isOfflineCache = step.isOfflineCache,
             actions = certActions,
             modifier = modifier,
+            homeExamState = uiState.homeExam,
         )
         is CertificateStep.PhysicalClaimed -> CertificateScreen(
             certificate = step.certificate,
@@ -168,8 +178,8 @@ private fun StatusMessageCard(
     ) {
         Card(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = MAX_CARD_WIDTH_DP.dp),
+                .widthIn(max = MAX_CARD_WIDTH_DP.dp)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = HeroCream),
             border = BorderStroke(2.dp, HeroInk),

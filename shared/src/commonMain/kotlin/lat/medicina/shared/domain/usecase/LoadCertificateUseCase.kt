@@ -50,4 +50,24 @@ class LoadCertificateUseCase(
             },
         )
     }
+
+    suspend fun loadAll(
+        userId: String,
+        accessToken: String?,
+    ): Result<List<CertificateEntitlement>> {
+        val cached = cache.getCached(userId)
+        return if (accessToken.isNullOrBlank()) {
+            Result.success(listOfNotNull(cached))
+        } else {
+            repository.findAllForCurrentUser(accessToken).fold(
+                onSuccess = { list ->
+                    list.firstOrNull()?.let { cache.save(userId, it) }
+                    Result.success(list)
+                },
+                onFailure = { error ->
+                    if (cached != null) Result.success(listOf(cached)) else Result.failure(error)
+                },
+            )
+        }
+    }
 }

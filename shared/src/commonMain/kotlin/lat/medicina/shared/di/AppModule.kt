@@ -34,15 +34,18 @@ import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
 import lat.medicina.shared.domain.usecase.RecordEvaluationUseCase
 import lat.medicina.shared.domain.usecase.RecordSessionCheckpointUseCase
 import lat.medicina.shared.domain.usecase.ReleaseCertificateUseCase
+import lat.medicina.shared.domain.usecase.RequestHomeExamDeliveryUseCase
 import lat.medicina.shared.domain.usecase.SelectGuardrailControlUseCase
 import lat.medicina.shared.domain.usecase.SubmitTriageAndReserveUseCase
 import lat.medicina.shared.domain.usecase.ValidateTriageRulesUseCase
+import lat.medicina.shared.domain.usecase.VerifyCertificatePassUseCase
 import lat.medicina.shared.domain.usecase.rules.MustHaveAgeRule
 import lat.medicina.shared.domain.usecase.rules.TriageRule
 import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateViewModel
 import lat.medicina.shared.presentation.DebtQuizViewModel
 import lat.medicina.shared.presentation.InvoiceReceiptViewModel
+import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
@@ -104,7 +107,9 @@ val appModule = module {
     factory { SubmitTriageAndReserveUseCase(validateTriageRules = get(), repository = get()) }
     factory { ProcessPaymentIntentUseCase(repository = get(), cache = get()) }
     factory { ReleaseCertificateUseCase(repository = get()) }
+    factory { RequestHomeExamDeliveryUseCase(repository = get()) }
     factory { LoadCertificateUseCase(repository = get(), cache = get()) }
+    factory { VerifyCertificatePassUseCase(repository = get()) }
     factory { RecordSessionCheckpointUseCase(repository = get()) }
     factory { DetectContextDriftUseCase() }
 
@@ -128,4 +133,5 @@ val appModule = module {
     viewModelOf(::AuthViewModel)
     viewModelOf(::InvoiceReceiptViewModel)
     viewModelOf(::CertificateViewModel)
+    viewModelOf(::VerifyCertificateViewModel)
 }

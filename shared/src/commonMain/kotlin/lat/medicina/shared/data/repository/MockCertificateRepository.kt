@@ -1,9 +1,13 @@
+@file:Suppress("TooManyFunctions")
+
 package lat.medicina.shared.data.repository
 
 import kotlinx.coroutines.delay
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateReservation
 import lat.medicina.shared.domain.model.CertificateStatus
+import lat.medicina.shared.domain.model.CertificateVerificationResult
+import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.PhysicalClaimReceipt
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.repository.CertificateRepository
@@ -12,7 +16,7 @@ import lat.medicina.shared.domain.service.PassTokenVerifier
 
 private const val INVENTORY_SIZE = 1000
 private const val LOCK_TTL_MS = 15L * 60L * 1000L
-private const val DEFAULT_ENTITLEMENT_TTL_MS = 365L * 24L * 60L * 60L * 1000L
+private const val DEFAULT_ENTITLEMENT_TTL_MS = 30L * 24L * 60L * 60L * 1000L
 private const val DEFAULT_SIMULATED_PAYMENT_DELAY_MS = 5_000L
 private const val PICKUP_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 private const val PICKUP_CODE_LENGTH = 6
@@ -48,12 +52,25 @@ class MockCertificateRepository(
         var pickupCode: String? = null,
         var passToken: String? = null,
     ) {
+        fun resetToAvailable() {
+            status = CertificateStatus.AVAILABLE
+            buyerKey = null
+            triageRequest = null
+            lockExpiresAtEpochMs = null
+            paymentIntentId = null
+            pickupCode = null
+            passToken = null
+        }
+
         fun toEntitlement(): CertificateEntitlement {
             val isOwned = status == CertificateStatus.ACTIVE_TEMP ||
                 status == CertificateStatus.PHYSICAL_CLAIMED
             return CertificateEntitlement(
                 certId = certId,
                 status = status,
+                holderFullName = triageRequest?.fullName.orEmpty(),
+                holderCedula = triageRequest?.cedula.orEmpty(),
+                certificateGrade = triageRequest?.answers?.get("certificate_grade")?.toIntOrNull() ?: 3,
                 issuedAtEpochMs = issuedAtEpochMs,
                 entitlementExpiresAtEpochMs = entitlementExpiresAtEpochMs,
                 physicalClaimedAtEpochMs = physicalClaimedAtEpochMs,
@@ -75,18 +92,23 @@ class MockCertificateRepository(
     }
 
     private val reserveIdempotency = mutableMapOf<String, CertificateReservation>()
+    private val deliveries = mutableMapOf<String, HomeExamDelivery>()
 
     override suspend fun findActiveForCurrentUser(
         accessToken: String,
-    ): Result<CertificateEntitlement?> = Result.success(
+    ): Result<CertificateEntitlement?> = findAllForCurrentUser(accessToken).map { it.firstOrNull() }
+
+    override suspend fun findAllForCurrentUser(
+        accessToken: String,
+    ): Result<List<CertificateEntitlement>> = Result.success(
         rows
             .filter {
                 it.buyerKey == accessToken &&
                     (it.status == CertificateStatus.ACTIVE_TEMP ||
                         it.status == CertificateStatus.PHYSICAL_CLAIMED)
             }
-            .maxByOrNull { it.issuedAtEpochMs ?: 0L }
-            ?.toEntitlement(),
+            .sortedByDescending { it.issuedAtEpochMs ?: 0L }
+            .map { it.toEntitlement() },
     )
 
     override suspend fun reserve(
@@ -152,9 +174,65 @@ class MockCertificateRepository(
     ): Result<Unit> {
         val row = rows.firstOrNull { it.certId == certId && it.buyerKey == accessToken }
         if (row != null && row.status == CertificateStatus.RESERVED) {
-            unlockRow(row)
+            row.resetToAvailable()
         }
         return Result.success(Unit)
+    }
+
+    override suspend fun verifyPassToken(
+        passToken: String,
+    ): Result<CertificateVerificationResult> {
+        val now = dateTimeProvider.nowEpochMs()
+        val row = rows.firstOrNull { it.passToken == passToken }
+        return if (row == null) {
+            Result.success(CertificateVerificationResult(valid = false, status = "NOT_FOUND"))
+        } else {
+            val owned = row.status == CertificateStatus.ACTIVE_TEMP ||
+                row.status == CertificateStatus.PHYSICAL_CLAIMED
+            val notExpired = (row.entitlementExpiresAtEpochMs ?: 0L) > now
+            val valid = owned && notExpired
+            Result.success(
+                CertificateVerificationResult(
+                    valid = valid,
+                    status = if (owned && !notExpired) "EXPIRED" else row.status.name,
+                    certRef = row.certId.take(PICKUP_CODE_LENGTH).uppercase(),
+                    holderFullName = row.triageRequest?.fullName,
+                    holderCedula = row.triageRequest?.cedula,
+                    issuedAtEpochMs = row.issuedAtEpochMs,
+                    entitlementExpiresAtEpochMs = row.entitlementExpiresAtEpochMs,
+                    officeAddress = DEFAULT_OFFICE_ADDRESS,
+                ),
+            )
+        }
+    }
+
+    override suspend fun findHomeExamDelivery(
+        accessToken: String,
+        certId: String,
+    ): Result<HomeExamDelivery?> = Result.success(deliveries[certId])
+
+    override suspend fun requestHomeExamDelivery(
+        accessToken: String,
+        certId: String,
+        city: String,
+        address: String,
+        whatsappNumber: String,
+    ): Result<HomeExamDelivery> {
+        val row = rows.firstOrNull { it.certId == certId }
+        val delivery = HomeExamDelivery(
+            deliveryId = "del-$certId",
+            certId = certId,
+            holderFullName = row?.triageRequest?.fullName.orEmpty(),
+            holderCedula = row?.triageRequest?.cedula.orEmpty(),
+            city = city,
+            address = address,
+            whatsappNumber = whatsappNumber,
+            feeUsd = 15,
+            paid = true,
+            status = "SCHEDULED_PENDING",
+        )
+        deliveries[certId] = delivery
+        return Result.success(delivery)
     }
 
     /**
@@ -193,7 +271,7 @@ class MockCertificateRepository(
             if (row.status == CertificateStatus.RESERVED &&
                 (row.lockExpiresAtEpochMs ?: Long.MAX_VALUE) < now
             ) {
-                unlockRow(row)
+                row.resetToAvailable()
                 released++
             }
         }
@@ -218,16 +296,6 @@ class MockCertificateRepository(
             expiresAtEpochMs = expiresAt,
         )
         return row.toEntitlement()
-    }
-
-    private fun unlockRow(row: InventoryRow) {
-        row.status = CertificateStatus.AVAILABLE
-        row.buyerKey = null
-        row.triageRequest = null
-        row.lockExpiresAtEpochMs = null
-        row.paymentIntentId = null
-        row.pickupCode = null
-        row.passToken = null
     }
 }
 

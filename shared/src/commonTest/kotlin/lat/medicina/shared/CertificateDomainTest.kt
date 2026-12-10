@@ -8,17 +8,25 @@ import lat.medicina.shared.data.remote.dto.UserCertificateViewDto
 import lat.medicina.shared.data.repository.MockCertificateRepository
 import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.CalendarDate
+import lat.medicina.shared.domain.model.CedulaPrefix
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateReservation
 import lat.medicina.shared.domain.model.CertificateStatus
+import lat.medicina.shared.domain.model.CertificateVerificationResult
 import lat.medicina.shared.domain.model.RuleOutcome
 import lat.medicina.shared.domain.model.TriageRequest
+import lat.medicina.shared.domain.model.formatCedulaOrNull
+import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
+import lat.medicina.shared.domain.model.formatRemainingCountdown
+import lat.medicina.shared.domain.model.formatVes
 import lat.medicina.shared.domain.repository.CertificateRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.PassTokenVerifier
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ValidateTriageRulesUseCase
+import lat.medicina.shared.domain.usecase.VerifyCertificatePassUseCase
 import lat.medicina.shared.domain.usecase.rules.MustHaveAgeRule
+import lat.medicina.shared.presentation.ui.QrCodeEncoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -231,6 +239,10 @@ class CertificateDomainTest {
                 certId: String,
                 idempotencyKey: String,
             ): Result<Unit> = Result.failure(IllegalStateException("offline"))
+
+            override suspend fun verifyPassToken(
+                passToken: String,
+            ): Result<CertificateVerificationResult> = Result.failure(IllegalStateException("offline"))
         }
 
         val loadUseCase = LoadCertificateUseCase(repository = offlineRepo, cache = cache)
@@ -254,5 +266,55 @@ class CertificateDomainTest {
         val serialized = Json.encodeToString(dto)
         assertFalse(serialized.contains("serial_num"))
         assertFalse(serialized.contains("pickup_hash"))
+    }
+
+    @Test
+    fun verifyCertificatePassValidatesActiveAndRejectsUnknownTokens() = runTest {
+        val clock = MutableFakeDateTimeProvider()
+        val repo = MockCertificateRepository(dateTimeProvider = clock, simulatedPaymentDelayMs = 0L)
+        val verifyUseCase = VerifyCertificatePassUseCase(repo)
+        val req = TriageRequest(CalendarDate(1992, 6, 14), BiologicalSex.FEMALE)
+
+        val res = repo.reserve("tok-v", req, "idem-v").getOrThrow()
+        val active = repo.awaitPaymentConfirmation("tok-v", res.certId, res.paymentIntentId).getOrThrow()
+        val token = requireNotNull(active.passToken)
+
+        val validResult = verifyUseCase(token).getOrThrow()
+        assertTrue(validResult.valid)
+        assertEquals("ACTIVE_TEMP", validResult.status)
+        assertNotNull(validResult.certRef)
+
+        val invalidResult = verifyUseCase("v1.fake:999.bad").getOrThrow()
+        assertFalse(invalidResult.valid)
+        assertEquals("NOT_FOUND", invalidResult.status)
+
+        val blankResult = verifyUseCase("   ").getOrThrow()
+        assertFalse(blankResult.valid)
+    }
+
+    @Test
+    fun qrCodeEncoderProducesValidIsoMatrixForVerificationUrl() {
+        val url = "https://medicina.lat/#verify?t=" +
+            "v1.12345678-1234-1234-1234-1234567890ab:1796857834586.0123456789abcdef0123456789abcdef"
+        val matrix = QrCodeEncoder.encode(url)
+        assertTrue(matrix.size >= 41)
+        assertEquals(matrix.size, matrix[0].size)
+        // Top-left finder pattern outer border & center
+        assertTrue(matrix[0][0])
+        assertTrue(matrix[3][3])
+        assertFalse(matrix[1][1])
+    }
+
+    @Test
+    fun cedulaFormatterAndEpochDateFormatterWorkForVenezuelanFormat() {
+        assertEquals("V 16.460.141", formatCedulaOrNull(CedulaPrefix.V, "16460141"))
+        assertEquals("E 11.926.433", formatCedulaOrNull(CedulaPrefix.E, "11.926.433"))
+        assertNull(formatCedulaOrNull(CedulaPrefix.V, "123"))
+        assertEquals("01/01/1970", formatEpochMsAsDdMmYyyy(0L))
+        val thirtyDaysMinusOneMin = (30L * 24L * 60L - 1L) * 60_000L
+        assertEquals("29d 23h 59m 00s", formatRemainingCountdown(thirtyDaysMinusOneMin, 0L))
+        assertEquals("VENCIDO", formatRemainingCountdown(1000L, 2000L))
+        assertEquals("Bs. 1.200,00", formatVes(1200.0))
+        assertEquals("Bs. 900,50", formatVes(900.5))
     }
 }

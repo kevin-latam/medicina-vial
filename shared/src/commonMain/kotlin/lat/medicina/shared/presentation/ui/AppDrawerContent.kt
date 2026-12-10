@@ -51,7 +51,6 @@ data class AppDrawerActions(
 @Composable
 fun AppDrawerSheet(
     accountStore: AccountStoreState,
-    hasActiveCertificate: Boolean,
     isHomeSelected: Boolean,
     actions: AppDrawerActions,
     modifier: Modifier = Modifier,
@@ -83,7 +82,6 @@ fun AppDrawerSheet(
             }
             HorizontalDivider(color = HeroInk.copy(alpha = 0.2f))
             DrawerNavigationItems(
-                hasActiveCertificate = hasActiveCertificate,
                 isHomeSelected = isHomeSelected,
                 onGoHome = actions.onGoHome,
                 onOpenCertificate = actions.onOpenCertificate,
@@ -225,7 +223,6 @@ private fun DrawerOtherAccounts(
 @Suppress("FunctionNaming")
 @Composable
 private fun DrawerNavigationItems(
-    hasActiveCertificate: Boolean,
     isHomeSelected: Boolean,
     onGoHome: () -> Unit,
     onOpenCertificate: () -> Unit,
@@ -247,7 +244,7 @@ private fun DrawerNavigationItems(
     NavigationDrawerItem(
         label = {
             Text(
-                text = if (hasActiveCertificate) "Mi Certificado" else "Certificado Temporal",
+                text = "Certificados Médicos",
                 fontWeight = FontWeight.Bold,
             )
         },

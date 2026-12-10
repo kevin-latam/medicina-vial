@@ -11,6 +11,7 @@ sealed interface AppDestination {
     fun browserPath(): String = when (this) {
         Home -> "home"
         Certificate -> "certificate"
+        is Verify -> "verify?t=$token"
     }
 
     @Serializable
@@ -18,4 +19,7 @@ sealed interface AppDestination {
 
     @Serializable
     data object Certificate : AppDestination
+
+    @Serializable
+    data class Verify(val token: String) : AppDestination
 }
