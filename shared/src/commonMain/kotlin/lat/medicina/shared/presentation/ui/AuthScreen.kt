@@ -106,7 +106,7 @@ fun AuthScreen(
                 if (authState is AuthUiState.Error) {
                     Text(
                         text = (authState as AuthUiState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
+                        color = HeroInk,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
                     )

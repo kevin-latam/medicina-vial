@@ -29,7 +29,6 @@ import lat.medicina.shared.presentation.HomeExamEvent
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
-import lat.medicina.shared.presentation.ui.theme.StampRed
 
 private const val MAX_CARD_WIDTH_DP = 460
 private const val CARD_PADDING_DP = 24
@@ -121,7 +120,7 @@ private fun statusContentFor(
     is CertificateStep.Rejected -> StatusCardContent(
         title = "Triaje no aprobado",
         message = step.messageEs,
-        accentColor = StampRed,
+        accentColor = HeroInk,
         primaryLabel = "Corregir datos",
         onPrimary = actions.onRetry,
         onSecondary = actions.onBackHome,
@@ -129,7 +128,7 @@ private fun statusContentFor(
     is CertificateStep.Error -> StatusCardContent(
         title = "No pudimos continuar",
         message = step.message,
-        accentColor = StampRed,
+        accentColor = HeroInk,
         primaryLabel = if (step.canRetry) "Reintentar" else "Volver al inicio",
         onPrimary = if (step.canRetry) actions.onRetry else actions.onBackHome,
         onSecondary = actions.onBackHome,

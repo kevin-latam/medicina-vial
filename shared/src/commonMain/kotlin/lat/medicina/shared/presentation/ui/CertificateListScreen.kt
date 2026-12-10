@@ -33,15 +33,13 @@ import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
 import lat.medicina.shared.domain.model.formatRemainingCountdown
 import lat.medicina.shared.domain.service.currentEpochMillis
-import lat.medicina.shared.presentation.ui.theme.DiscountGreen
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
-import lat.medicina.shared.presentation.ui.theme.StampRed
 
-private const val MAX_LIST_WIDTH_DP = 480
+private const val MAX_LIST_WIDTH_DP = 760
 private const val CARD_CORNER_DP = 16
 private const val PILL_CORNER_PERCENT = 50
 private const val BUTTON_HEIGHT_DP = 48
@@ -59,7 +57,7 @@ fun CertificateListScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+            .padding(horizontal = 8.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -88,13 +86,17 @@ fun CertificateListScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                Button(
                     onClick = onBackHome,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = HeroCream,
+                        contentColor = HeroInk,
+                    ),
                     border = BorderStroke(1.dp, HeroInk),
                 ) {
-                    Text("Inicio", color = HeroInk, fontWeight = FontWeight.SemiBold)
+                    Text("Inicio", fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onNewCertificate,
@@ -102,7 +104,7 @@ fun CertificateListScreen(
                     modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = HeroInk, contentColor = HeroCream),
                 ) {
-                    Text("+ Nuevo certificado", fontWeight = FontWeight.Bold)
+                    Text("+ Nuevo", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -157,7 +159,7 @@ private fun CertificateListItemCard(
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
-                color = if (isClaimed) InkMuted else StampRed,
+                color = HeroInk,
             )
         }
     }
@@ -187,7 +189,7 @@ private fun CertificateListItemBadges(grade: Int, isClaimed: Boolean) {
         }
         Surface(
             shape = RoundedCornerShape(PILL_CORNER_PERCENT),
-            color = if (isClaimed) HeroDeepBlue else DiscountGreen,
+            color = HeroDeepBlue,
         ) {
             Text(
                 text = if (isClaimed) "FÍSICO RETIRADO" else "TEMPORAL VIGENTE",

@@ -4,6 +4,6 @@
     <style name="Theme.Medicina" parent="android:Theme.Material.Light.NoActionBar" />
 
     <style name="Theme.Medicina.Launcher" parent="Theme.Medicina">
-        <item name="android:windowBackground">#FFCB7E</item>
+        <item name="android:windowBackground">#FF38A2D1</item>
     </style>
 </resources>

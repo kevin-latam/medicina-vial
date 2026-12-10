@@ -45,18 +45,16 @@ import lat.medicina.shared.domain.service.currentEpochMillis
 import lat.medicina.shared.domain.service.getBrowserOrigin
 import lat.medicina.shared.presentation.HomeExamEvent
 import lat.medicina.shared.presentation.HomeExamUiState
-import lat.medicina.shared.presentation.ui.theme.DiscountGreen
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
-import lat.medicina.shared.presentation.ui.theme.StampRed
 
-private const val MAX_CERT_WIDTH_DP = 460
+private const val MAX_CERT_WIDTH_DP = 560
 private const val CARD_CORNER_DP = 16
 private const val BORDER_DP = 2
-private const val CONTENT_PADDING_DP = 16
+private const val CONTENT_PADDING_DP = 8
 private const val VERTICAL_OUTER_PADDING_DP = 24
 private const val SECTION_GAP_DP = 14
 private const val PICKUP_LETTER_SPACING_SP = 4
@@ -226,7 +224,7 @@ private fun TempValidityCountdownBadge(expiresAtEpochMs: Long) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = StampRed,
+        color = HeroInk,
         border = BorderStroke(1.5.dp, HeroInk),
     ) {
         Column(
@@ -323,7 +321,7 @@ private fun CertificateFooterButtons(
                 contentColor = HeroCream,
             ),
         ) {
-            Text("Actualizar estado", fontWeight = FontWeight.Bold)
+            Text("Actualizar", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -347,7 +345,7 @@ private fun CertificateHeader(
         )
         Surface(
             shape = RoundedCornerShape(PILL_CORNER_PERCENT),
-            color = if (isPhysicalClaimed) HeroDeepBlue else DiscountGreen,
+            color = HeroDeepBlue,
         ) {
             Text(
                 text = if (isPhysicalClaimed) "FÍSICO RETIRADO" else "TEMPORAL VIGENTE",

@@ -42,11 +42,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import lat.medicina.shared.domain.model.DebtInvoice
 import lat.medicina.shared.presentation.InvoiceSaveState
-import lat.medicina.shared.presentation.ui.theme.DiscountGreen
 import lat.medicina.shared.presentation.ui.theme.HeroCream
+import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
-import lat.medicina.shared.presentation.ui.theme.StampRed
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.ar
 import lat.medicina.shared.resources.es
@@ -158,7 +157,7 @@ fun InvoiceReceiptScreen(
                 // Itemized modifiers
                 invoice.lineItems.forEach { item ->
                     val isSurcharge = item.amountUsd >= 0
-                    val accentColor = if (isSurcharge) StampRed else DiscountGreen
+                    val accentColor = if (isSurcharge) HeroInk else HeroDeepBlue
                     val pctLabel = if (item.percentageChange >= 0) {
                         "+${item.percentageChange}%"
                     } else {
@@ -224,7 +223,7 @@ fun InvoiceReceiptScreen(
                             style = MaterialTheme.typography.headlineSmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.ExtraBold,
-                            color = StampRed,
+                            color = HeroInk,
                             textAlign = TextAlign.Right,
                             softWrap = false
                         )
@@ -243,8 +242,19 @@ fun InvoiceReceiptScreen(
 
                 when (saveState) {
                     InvoiceSaveState.Saving -> Text("Guardando factura en tu cuenta…", style = MaterialTheme.typography.bodySmall, color = InkMuted, textAlign = TextAlign.Center)
-                    InvoiceSaveState.Saved -> Text("Factura guardada en tu cuenta", style = MaterialTheme.typography.bodySmall, color = DiscountGreen, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    is InvoiceSaveState.Error -> Text((saveState as InvoiceSaveState.Error).message, style = MaterialTheme.typography.bodySmall, color = StampRed, textAlign = TextAlign.Center)
+                    InvoiceSaveState.Saved -> Text(
+                        text = "Factura guardada en tu cuenta",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HeroDeepBlue,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    is InvoiceSaveState.Error -> Text(
+                        text = (saveState as InvoiceSaveState.Error).message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HeroInk,
+                        textAlign = TextAlign.Center,
+                    )
                     InvoiceSaveState.Idle -> Unit
                 }
             }

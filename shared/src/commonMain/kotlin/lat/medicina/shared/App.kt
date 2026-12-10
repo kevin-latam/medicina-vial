@@ -84,9 +84,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private const val MAX_CONTENT_WIDTH_DP = 1680
 private const val MOBILE_BREAKPOINT_DP = 600
 private const val TOP_BAR_HEIGHT_DP = 60
-private const val HEADER_LOGO_WIDTH_MOBILE_DP = 120
-private const val HEADER_LOGO_WIDTH_DESKTOP_DP = 156
-private const val HEADER_LOGO_HEIGHT_DP = 44
+private const val HEADER_LOGO_HEIGHT_DP = 48
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
@@ -270,7 +268,7 @@ private fun AppContent(
                                     onOpenCertificateFlow = openNewCertificateFlow,
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 )
-                                AppFooter()
+                                if (shouldShowAppFooter()) AppFooter()
                             }
                             if (showAuth) {
                                 AuthScreen(
@@ -297,11 +295,6 @@ private fun AppTopBar(
     onOpenDrawer: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val logoWidth = if (maxWidth < MOBILE_BREAKPOINT_DP.dp) {
-            HEADER_LOGO_WIDTH_MOBILE_DP.dp
-        } else {
-            HEADER_LOGO_WIDTH_DESKTOP_DP.dp
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -311,12 +304,19 @@ private fun AppTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val logoPainter = painterResource(Res.drawable.medicina_logo)
+            val logoIntrinsic = logoPainter.intrinsicSize
+            val logoAspect = if (logoIntrinsic.height > 0f) {
+                logoIntrinsic.width / logoIntrinsic.height
+            } else {
+                1f
+            }
             Image(
-                painter = painterResource(Res.drawable.medicina_logo),
+                painter = logoPainter,
                 contentDescription = "medicina.lat",
                 modifier = Modifier
-                    .width(logoWidth)
                     .height(HEADER_LOGO_HEIGHT_DP.dp)
+                    .width((HEADER_LOGO_HEIGHT_DP * logoAspect).dp)
                     .clickable(
                         interactionSource = null,
                         indication = null,
@@ -395,6 +395,9 @@ private fun AppMainNavHost(
         }
     }
 }
+
+/** Android renders its own dark system-bar strips and hides the in-app footer. */
+internal expect fun shouldShowAppFooter(): Boolean
 
 @Suppress("FunctionNaming")
 @Composable

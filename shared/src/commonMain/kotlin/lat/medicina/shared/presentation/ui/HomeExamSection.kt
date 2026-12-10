@@ -44,7 +44,6 @@ import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
-import lat.medicina.shared.presentation.ui.theme.StampRed
 
 private const val DELIVERY_YELLOW_HEX = 0xFFF7D969L
 private val DeliveryYellowBg = Color(DELIVERY_YELLOW_HEX)
@@ -160,7 +159,7 @@ private fun HomeExamFormFields(
             modifier = Modifier.fillMaxWidth(),
         )
         state.errorMessage?.let { msg ->
-            Text(text = msg, style = MaterialTheme.typography.bodySmall, color = StampRed)
+            Text(text = msg, style = MaterialTheme.typography.bodySmall, color = HeroInk)
         }
         Button(
             onClick = { onEvent(HomeExamEvent.SubmitAndPay) },

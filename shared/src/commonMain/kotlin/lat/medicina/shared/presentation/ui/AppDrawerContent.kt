@@ -183,11 +183,11 @@ private fun DrawerAccountButtons(
                 onClick = onSignOut,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                border = BorderStroke(1.dp, HeroInk),
             ) {
                 Text(
                     text = "Salir",
-                    color = MaterialTheme.colorScheme.error,
+                    color = HeroInk,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
