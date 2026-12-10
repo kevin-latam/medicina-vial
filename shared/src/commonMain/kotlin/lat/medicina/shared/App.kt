@@ -69,7 +69,7 @@ import lat.medicina.shared.presentation.ui.AuthScreen
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.IntroScreen
-import lat.medicina.shared.presentation.ui.MenuHamburgerIcon
+import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
@@ -87,7 +87,6 @@ private const val TOP_BAR_HEIGHT_DP = 60
 private const val HEADER_LOGO_WIDTH_MOBILE_DP = 120
 private const val HEADER_LOGO_WIDTH_DESKTOP_DP = 156
 private const val HEADER_LOGO_HEIGHT_DP = 44
-private const val ACTION_BUTTON_SIZE_DP = 40
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
@@ -220,7 +219,11 @@ private fun AppContent(
                     Scaffold(modifier = modifier, containerColor = BabyBlue) { paddingValues ->
                         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
                             Column(modifier = Modifier.fillMaxSize().background(BabyBlue)) {
+                                val activeAccountEmail = accountStore.accounts
+                                    .find { it.userId == accountStore.activeUserId }
+                                    ?.email
                                 AppTopBar(
+                                    accountEmail = activeAccountEmail,
                                     onLogoClick = {
                                         navController.popBackStack<AppDestination.Home>(inclusive = false)
                                     },
@@ -289,6 +292,7 @@ private fun AppContent(
 @Suppress("FunctionNaming")
 @Composable
 private fun AppTopBar(
+    accountEmail: String?,
     onLogoClick: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
@@ -321,14 +325,10 @@ private fun AppTopBar(
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.CenterStart,
             )
-            IconButton(
+            AccountAvatarButton(
+                accountEmail = accountEmail,
                 onClick = onOpenDrawer,
-                modifier = Modifier
-                    .size(ACTION_BUTTON_SIZE_DP.dp)
-                    .clip(CircleShape),
-            ) {
-                MenuHamburgerIcon(tint = HeroInk, size = 24.dp)
-            }
+            )
         }
     }
 }
