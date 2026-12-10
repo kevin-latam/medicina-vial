@@ -83,7 +83,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private const val MAX_CONTENT_WIDTH_DP = 1680
 private const val MOBILE_BREAKPOINT_DP = 600
-private const val TOP_BAR_HEIGHT_DP = 60
+private const val TOP_BAR_HEIGHT_DP = 68
+private const val HEADER_TOP_PADDING_DP = 12
 private const val HEADER_LOGO_HEIGHT_DP = 48
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
@@ -300,7 +301,7 @@ private fun AppTopBar(
                 .fillMaxWidth()
                 .height(TOP_BAR_HEIGHT_DP.dp)
                 .background(BabyBlue)
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, top = HEADER_TOP_PADDING_DP.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
