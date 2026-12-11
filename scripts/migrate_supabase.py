@@ -57,9 +57,7 @@ def build_psql_env(env: dict[str, str]) -> dict[str, str]:
     """Prefer the pooler (IPv4-reachable) with a tenant-qualified user; fall back to direct."""
     ref = env.get("SUPABASE_PROJECT_REF", "")
     direct_host = env.get("POSTGRES_HOST", "")
-    pooler_host = env.get("POSTGRES_POOLER_HOST") or (
-        f"aws-2-us-east-1.pooler.supabase.com" if "supabase.co" in direct_host else ""
-    )
+    pooler_host = env.get("POSTGRES_POOLER_HOST", "").strip()
     user = env.get("POSTGRES_USER", "")
 
     candidates: list[tuple[str, str]] = []

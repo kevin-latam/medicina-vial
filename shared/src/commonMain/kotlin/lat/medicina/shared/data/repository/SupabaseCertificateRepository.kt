@@ -6,7 +6,6 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -25,6 +24,7 @@ import lat.medicina.shared.data.remote.dto.toReserveRpcRequest
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateReservation
+import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.CertificateVerificationResult
 import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.ServicePricing
@@ -41,20 +41,27 @@ class SupabaseCertificateRepository(
 
     override suspend fun findActiveForCurrentUser(
         accessToken: String,
-    ): Result<CertificateEntitlement?> = findAllForCurrentUser(accessToken).map { it.firstOrNull() }
+    ): Result<CertificateEntitlement?> = findAllForCurrentUser(accessToken).map { list ->
+        list.firstOrNull { it.status == CertificateStatus.ACTIVE_TEMP }
+    }
 
     override suspend fun findAllForCurrentUser(
         accessToken: String,
     ): Result<List<CertificateEntitlement>> = safeSuspend {
-        val rows = client.get("$baseUrl/rest/v1/user_certificates_view") {
+        val response = client.get("$baseUrl/rest/v1/user_certificates_view") {
             header("apikey", config.publishableKey)
             header("Authorization", "Bearer $accessToken")
             url {
                 parameters.append("select", "*")
                 parameters.append("order", "issued_at_epoch_ms.desc")
             }
-        }.body<List<UserCertificateViewDto>>()
-        rows.map { it.toDomain() }
+        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudieron cargar tus certificados.",
+        )
+        response.body<List<UserCertificateViewDto>>().map { it.toDomain() }
     }
 
     override suspend fun reserve(
@@ -69,9 +76,11 @@ class SupabaseCertificateRepository(
             contentType(ContentType.Application.Json)
             setBody(request.toReserveRpcRequest(idempotencyKey))
         }
-        if (!response.status.isSuccess()) {
-            error("Error al reservar certificado (${response.status.value}): ${response.bodyAsText()}")
-        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "Error al reservar certificado.",
+        )
         response.body<ReserveCertificateRpcResponseDto>().toDomain(idempotencyKey)
     }
 
@@ -86,9 +95,11 @@ class SupabaseCertificateRepository(
             contentType(ContentType.Application.Json)
             setBody(PaymentIntentCheckRequestDto(certId = certId, paymentIntentId = paymentIntentId))
         }
-        if (!response.status.isSuccess()) {
-            error("Pago no confirmado (${response.status.value}): ${response.bodyAsText()}")
-        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo confirmar el pago.",
+        )
         response.body<UserCertificateViewDto>().toDomain()
     }
 
@@ -104,9 +115,11 @@ class SupabaseCertificateRepository(
             contentType(ContentType.Application.Json)
             setBody(ReleaseCertificateRpcRequestDto(certId = certId, idempotencyKey = idempotencyKey))
         }
-        if (!response.status.isSuccess()) {
-            error("No se pudo liberar la reserva (${response.status.value}): ${response.bodyAsText()}")
-        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo liberar la reserva.",
+        )
     }
 
     override suspend fun verifyPassToken(
@@ -117,19 +130,27 @@ class SupabaseCertificateRepository(
             contentType(ContentType.Application.Json)
             setBody(VerifyPassRpcRequestDto(passToken = passToken))
         }
-        if (!response.status.isSuccess()) {
-            error("No se pudo verificar el certificado (${response.status.value}): ${response.bodyAsText()}")
-        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo verificar el certificado.",
+        )
         response.body<VerifyPassRpcResponseDto>().toDomain()
     }
 
     override suspend fun getServicePricing(): Result<ServicePricing> = safeSuspend {
-        val rows = client.get("$baseUrl/rest/v1/service_pricing") {
+        val response = client.get("$baseUrl/rest/v1/service_pricing") {
             header("apikey", config.publishableKey)
             url {
                 parameters.append("select", "code,amount_ves")
             }
-        }.body<List<ServicePricingRowDto>>()
+        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo consultar la tarifa vigente.",
+        )
+        val rows = response.body<List<ServicePricingRowDto>>()
         val defaults = ServicePricing()
         val byCode = rows.associate { it.code to it.amountVes }
         ServicePricing(
@@ -142,7 +163,7 @@ class SupabaseCertificateRepository(
         accessToken: String,
         certId: String,
     ): Result<HomeExamDelivery?> = safeSuspend {
-        val rows = client.get("$baseUrl/rest/v1/home_exam_deliveries") {
+        val response = client.get("$baseUrl/rest/v1/home_exam_deliveries") {
             header("apikey", config.publishableKey)
             header("Authorization", "Bearer $accessToken")
             url {
@@ -150,8 +171,13 @@ class SupabaseCertificateRepository(
                 parameters.append("cert_id", "eq.$certId")
                 parameters.append("limit", "1")
             }
-        }.body<List<HomeExamDeliveryDto>>()
-        rows.firstOrNull()?.toDomain()
+        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo consultar el examen a domicilio.",
+        )
+        response.body<List<HomeExamDeliveryDto>>().firstOrNull()?.toDomain()
     }
 
     override suspend fun requestHomeExamDelivery(
@@ -174,9 +200,11 @@ class SupabaseCertificateRepository(
                 ),
             )
         }
-        if (!response.status.isSuccess()) {
-            error("No se pudo registrar el examen a domicilio (${response.status.value}): ${response.bodyAsText()}")
-        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo registrar el examen a domicilio.",
+        )
         response.body<HomeExamDeliveryDto>().toDomain()
     }
 

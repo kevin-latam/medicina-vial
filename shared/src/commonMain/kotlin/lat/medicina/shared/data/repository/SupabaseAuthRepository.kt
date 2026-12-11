@@ -9,6 +9,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.model.AuthResult
@@ -87,6 +88,18 @@ class SupabaseAuthRepository(
             )
         } catch (error: Throwable) {
             AuthResult.Failure(error.message ?: "No se pudo verificar la sesión")
+        }
+    }
+
+    override suspend fun signOut(accessToken: String) {
+        if (!isConfigured() || accessToken.isBlank()) return
+        runCatching {
+            client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/logout") {
+                header("apikey", config.publishableKey)
+                header("Authorization", "Bearer $accessToken")
+            }
+        }.onFailure { error ->
+            if (error is CancellationException) throw error
         }
     }
 

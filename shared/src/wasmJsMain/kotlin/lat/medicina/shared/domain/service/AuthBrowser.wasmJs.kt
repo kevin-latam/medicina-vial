@@ -9,6 +9,11 @@ import lat.medicina.shared.domain.model.SavedAccount
 
 private const val ACCOUNTS_KEY = "medicina_saved_accounts"
 
+private external fun decodeURIComponent(encodedURI: String): String
+
+private fun decodeParam(raw: String): String =
+    runCatching { decodeURIComponent(raw) }.getOrDefault(raw)
+
 actual fun launchAuthRedirect(url: String) {
     window.location.href = url
 }
@@ -24,7 +29,7 @@ actual fun readAuthCallbackAccessToken(): String? {
             }
             .toMap()
 
-        val accessToken = params["access_token"]
+        val accessToken = params["access_token"]?.let(::decodeParam)
         if (!accessToken.isNullOrBlank()) {
             saveAuthAccessToken(accessToken)
             window.history.replaceState(null, "", window.location.pathname)
@@ -71,14 +76,12 @@ actual fun switchActiveAccount(userId: String): AccountStoreState {
 actual fun signOutActiveAccount(): AccountStoreState {
     val current = loadAccountStore()
     val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
-    val nextAccount = remaining.lastOrNull()
     val nextState = AccountStoreState(
-        activeUserId = nextAccount?.userId,
+        activeUserId = null,
         accounts = remaining
     )
     localStorage.setItem(ACCOUNTS_KEY, Json.encodeToString(nextState))
-    if (nextAccount == null) localStorage.removeItem("sb_access_token")
-    else localStorage.setItem("sb_access_token", nextAccount.accessToken)
+    localStorage.removeItem("sb_access_token")
     return nextState
 }
 
@@ -106,6 +109,6 @@ actual fun readInitialVerifyToken(): String? {
             val parts = entry.split("=", limit = 2)
             if (parts.size == 2) parts[0] to parts[1] else null
         }
-        .toMap()["t"]
+        .toMap()["t"]?.let(::decodeParam)
         ?.takeIf { it.isNotBlank() }
 }
