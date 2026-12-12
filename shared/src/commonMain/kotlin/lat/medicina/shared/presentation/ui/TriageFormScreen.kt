@@ -296,7 +296,7 @@ private fun CedulaPrefixDropdown(
             onClick = { expanded = true },
             modifier = Modifier.width(PREFIX_WIDTH_DP.dp).height(56.dp),
             shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-            color = androidx.compose.ui.graphics.Color.Transparent,
+            color = PaperVariant,
             border = BorderStroke(1.dp, HeroInk),
         ) {
                 Row(
