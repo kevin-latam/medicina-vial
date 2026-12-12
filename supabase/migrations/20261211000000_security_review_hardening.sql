@@ -125,6 +125,9 @@ begin
 end;
 $$;
 
+-- NOTE: certificates.holder_full_name / holder_cedula are `not null default ''`
+-- (see 20261209050000_holder_name_and_cedula.sql), so the PII wipe below assigns the empty
+-- string instead of NULL: NULL would raise a not-null violation and abort the release / reap.
 -- 5. H4 & M6: Server-side identity & triage validation, safe grade cast, and graceful active-lock reuse.
 create or replace function public.reserve_certificate(
   p_full_name text,
@@ -210,8 +213,8 @@ begin
      set status = 'AVAILABLE',
          buyer_user_id = null,
          buyer_email = null,
-         holder_full_name = null,
-         holder_cedula = null,
+         holder_full_name = '',
+         holder_cedula = '',
          certificate_grade = 3,
          pickup_code = null,
          pickup_hash = null,
@@ -381,8 +384,8 @@ begin
      set status = 'AVAILABLE',
          buyer_user_id = null,
          buyer_email = null,
-         holder_full_name = null,
-         holder_cedula = null,
+         holder_full_name = '',
+         holder_cedula = '',
          certificate_grade = 3,
          pickup_code = null,
          pickup_hash = null,
@@ -456,8 +459,8 @@ begin
      set status = 'AVAILABLE',
          buyer_user_id = null,
          buyer_email = null,
-         holder_full_name = null,
-         holder_cedula = null,
+         holder_full_name = '',
+         holder_cedula = '',
          certificate_grade = 3,
          pickup_code = null,
          pickup_hash = null,
