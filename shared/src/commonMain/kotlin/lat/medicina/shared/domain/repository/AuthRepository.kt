@@ -6,6 +6,7 @@ interface AuthRepository {
     suspend fun signUpWithEmail(email: String, password: String): AuthResult
     suspend fun signInWithEmail(email: String, password: String): AuthResult
     suspend fun getUser(accessToken: String): AuthResult
+    suspend fun signOut(accessToken: String) = Unit
     fun getOAuthLoginUrl(provider: String, redirectTo: String): String
     fun isConfigured(): Boolean
 }

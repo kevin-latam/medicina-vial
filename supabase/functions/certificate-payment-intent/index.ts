@@ -1,6 +1,7 @@
-// Server-authoritative payment intent Edge Function (scaffold 5s simulation).
-// Production swap: replace the 5s delay with a verified Stripe/MercadoPago webhook
-// calling public.confirm_certificate with SUPABASE_SERVICE_ROLE_KEY.
+// Server-authoritative payment confirmation Edge Function.
+// Fails closed in production unless invoked with either:
+//   1) A valid HMAC-SHA256 `x-webhook-signature` header matching PAYMENT_WEBHOOK_SECRET, or
+//   2) Explicit non-production opt-in env var ALLOW_SIMULATED_PAYMENTS="true".
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -13,10 +14,16 @@ const ALLOWED_ORIGINS = new Set([
 
 const PICKUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PICKUP_LENGTH = 6;
+const MIN_SECRET_LENGTH = 32;
 const SIMULATED_DELAY_MS = 5000;
 const DEFAULT_TTL_DAYS = 30;
 const PHYSICAL_PICKUP_DAYS = 20;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_CITY_LENGTH = 120;
+const MIN_ADDRESS_LENGTH = 5;
+const MAX_ADDRESS_LENGTH = 400;
+const MIN_WHATSAPP_LENGTH = 7;
+const MAX_WHATSAPP_LENGTH = 30;
 const DEFAULT_FROM_EMAIL = "Medicina Vial <no-reply@mail.medicina.lat>";
 const DEFAULT_REPLY_TO = "soporte@medicina.lat";
 
@@ -58,6 +65,34 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
     .join("");
 }
 
+function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function isAuthorizedPaymentExecution(
+  req: Request,
+  rawBody: string,
+): Promise<{ authorized: boolean; mode: "webhook" | "simulated" | "denied" }> {
+  const webhookSecret = Deno.env.get("PAYMENT_WEBHOOK_SECRET") ?? "";
+  const providedSig = (req.headers.get("x-webhook-signature") ?? "").trim().toLowerCase();
+  if (webhookSecret.length >= MIN_SECRET_LENGTH && providedSig.length > 0) {
+    const expectedSig = await hmacSha256Hex(webhookSecret, rawBody);
+    if (constantTimeEqualHex(providedSig, expectedSig)) {
+      return { authorized: true, mode: "webhook" };
+    }
+    return { authorized: false, mode: "denied" };
+  }
+  if (Deno.env.get("ALLOW_SIMULATED_PAYMENTS") === "true") {
+    return { authorized: true, mode: "simulated" };
+  }
+  return { authorized: false, mode: "denied" };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
@@ -69,12 +104,42 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const pickupSecret = Deno.env.get("PICKUP_HMAC_SECRET") ?? serviceRoleKey ?? "";
-  const passSecret = Deno.env.get("PASS_SIGNING_SECRET") ?? serviceRoleKey ?? "";
+  const pickupSecret = Deno.env.get("PICKUP_HMAC_SECRET") ?? "";
+  const passSecret = Deno.env.get("PASS_SIGNING_SECRET") ?? "";
 
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: "Server configuration incomplete" }, 500, origin);
   }
+
+  // Enforce cryptographic key separation: never reuse SUPABASE_SERVICE_ROLE_KEY for HMAC tags.
+  if (
+    pickupSecret.length < MIN_SECRET_LENGTH ||
+    passSecret.length < MIN_SECRET_LENGTH ||
+    pickupSecret === serviceRoleKey ||
+    passSecret === serviceRoleKey ||
+    pickupSecret === passSecret
+  ) {
+    console.error("Missing or invalid PICKUP_HMAC_SECRET / PASS_SIGNING_SECRET");
+    return jsonResponse({ error: "Server signing configuration incomplete" }, 500, origin);
+  }
+
+  const rawBody = await req.text();
+  let payload: {
+    action?: string;
+    cert_id?: string;
+    payment_intent_id?: string;
+    payment_reference?: string;
+    city?: string;
+    address?: string;
+    whatsapp_number?: string;
+  };
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body" }, 400, origin);
+  }
+
+  const paymentAuth = await isAuthorizedPaymentExecution(req, rawBody);
 
   const authHeader = req.headers.get("authorization") ?? "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
@@ -92,18 +157,12 @@ Deno.serve(async (req: Request) => {
   }
   const userId = userData.user.id;
 
-  let payload: {
-    action?: string;
-    cert_id?: string;
-    payment_intent_id?: string;
-    city?: string;
-    address?: string;
-    whatsapp_number?: string;
-  };
-  try {
-    payload = await req.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON body" }, 400, origin);
+  if (!paymentAuth.authorized) {
+    return jsonResponse(
+      { error: "Payment processor verification required; simulated payments are disabled" },
+      501,
+      origin,
+    );
   }
 
   if (payload.action === "home_exam_delivery") {
@@ -115,6 +174,8 @@ Deno.serve(async (req: Request) => {
       city: payload.city?.trim() || "Distrito Capital",
       address: payload.address?.trim() ?? "",
       whatsappNumber: payload.whatsapp_number?.trim() ?? "",
+      paymentReference: payload.payment_reference?.trim() ?? "",
+      isSimulated: paymentAuth.mode === "simulated",
       origin,
     });
   }
@@ -125,11 +186,11 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "cert_id and payment_intent_id are required" }, 400, origin);
   }
 
-  // Verify ownership before waiting/confirming.
+  // Verify ownership and include pickup_code + certificate_grade for accurate idempotent responses.
   const { data: certRow, error: fetchError } = await admin
     .from("certificates")
     .select(
-      "cert_id, status, buyer_user_id, payment_intent_id, holder_full_name, holder_cedula, issued_at, entitlement_expires_at, physical_claimed_at, office_address, pickup_instructions, pass_token",
+      "cert_id, status, buyer_user_id, payment_intent_id, lock_expires_at, holder_full_name, holder_cedula, certificate_grade, issued_at, entitlement_expires_at, physical_claimed_at, office_address, pickup_instructions, pickup_code, pass_token",
     )
     .eq("cert_id", certId)
     .eq("buyer_user_id", userId)
@@ -149,8 +210,13 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Reservation is no longer active" }, 409, origin);
   }
 
-  // Scaffold 5-second server-authoritative payment intent simulation.
-  await new Promise((resolve) => setTimeout(resolve, SIMULATED_DELAY_MS));
+  if (certRow.lock_expires_at && Date.parse(certRow.lock_expires_at) <= Date.now()) {
+    return jsonResponse({ error: "Reservation lock has expired" }, 409, origin);
+  }
+
+  if (paymentAuth.mode === "simulated") {
+    await new Promise((resolve) => setTimeout(resolve, SIMULATED_DELAY_MS));
+  }
 
   const pickupCode = generatePickupCode();
   const pickupHash = await hmacSha256Hex(pickupSecret, pickupCode);
@@ -170,7 +236,7 @@ Deno.serve(async (req: Request) => {
 
   if (confirmError || !confirmed) {
     return jsonResponse(
-      { error: confirmError?.message ?? "Could not confirm certificate payment" },
+      { error: "Could not confirm certificate payment" },
       409,
       origin,
     );
@@ -190,7 +256,7 @@ Deno.serve(async (req: Request) => {
 
   // Send Spanish transactional email #1 via Resend (best-effort; never blocks issuance).
   const buyerEmail = userData.user.email;
-  const baseVes = await loadPriceVes(admin, "base", 1200);
+  const basePrice = await loadServicePrice(admin, "base", 1200, 20);
   if (buyerEmail) {
     await sendCertificateEmail({
       toEmail: buyerEmail,
@@ -198,13 +264,13 @@ Deno.serve(async (req: Request) => {
       holderCedula: updatedRow.holder_cedula ?? "",
       pickupCode,
       passToken,
-      amountVes: baseVes,
+      amountVes: basePrice.amountVes,
       expiresAtIso: updatedRow.entitlement_expires_at,
       officeAddress: updatedRow.office_address,
     });
   }
 
-  // Return scoped DTO (no serial_num, no pickup_hash). pickup_code is shown once on issuance.
+  // Return scoped DTO (omits serial_num and pickup_hash; pickup_code exposed only while ACTIVE_TEMP).
   return jsonResponse(toScopedDto(updatedRow, pickupCode), 200, origin);
 });
 
@@ -216,10 +282,21 @@ async function handleHomeExamDelivery(params: {
   city: string;
   address: string;
   whatsappNumber: string;
+  paymentReference: string;
+  isSimulated: boolean;
   origin: string | null;
 }): Promise<Response> {
   if (!params.certId || !params.address || !params.whatsappNumber) {
     return jsonResponse({ error: "cert_id, address, and whatsapp_number are required" }, 400, params.origin);
+  }
+  if (
+    params.city.length > MAX_CITY_LENGTH ||
+    params.address.length < MIN_ADDRESS_LENGTH ||
+    params.address.length > MAX_ADDRESS_LENGTH ||
+    params.whatsappNumber.length < MIN_WHATSAPP_LENGTH ||
+    params.whatsappNumber.length > MAX_WHATSAPP_LENGTH
+  ) {
+    return jsonResponse({ error: "Delivery contact fields are outside allowed lengths" }, 400, params.origin);
   }
 
   const { data: certRow, error: certErr } = await params.admin
@@ -234,34 +311,41 @@ async function handleHomeExamDelivery(params: {
     return jsonResponse({ error: "Active certificate not found for user" }, 404, params.origin);
   }
 
-  const deliveryVes = await loadPriceVes(params.admin, "delivery", 900);
-  const payRef = `dom_${crypto.randomUUID().replaceAll("-", "")}`;
-
-  const { data: saved, error: saveErr } = await params.admin
+  // Prevent overwriting dispatched/completed deliveries or re-sending duplicate confirmation emails.
+  const { data: existingDelivery } = await params.admin
     .from("home_exam_deliveries")
-    .upsert(
-      {
-        cert_id: params.certId,
-        buyer_user_id: params.userId,
-        holder_full_name: certRow.holder_full_name ?? "",
-        holder_cedula: certRow.holder_cedula ?? "",
-        city: params.city,
-        address: params.address,
-        whatsapp_number: params.whatsappNumber,
-        fee_usd: 15,
-        fee_ves: deliveryVes,
-        paid: true,
-        payment_reference: payRef,
-        status: "SCHEDULED_PENDING",
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "cert_id" },
-    )
     .select("delivery_id, cert_id, holder_full_name, holder_cedula, city, address, whatsapp_number, fee_usd, fee_ves, paid, status")
-    .single();
+    .eq("cert_id", params.certId)
+    .eq("buyer_user_id", params.userId)
+    .maybeSingle();
+
+  if (existingDelivery?.paid) {
+    if (existingDelivery.status !== "SCHEDULED_PENDING") {
+      return jsonResponse({ error: "Delivery is already in progress or completed" }, 409, params.origin);
+    }
+    return jsonResponse(toDeliveryDto(existingDelivery), 200, params.origin);
+  }
+
+  const payRef = params.isSimulated
+    ? `sim_dom_${crypto.randomUUID().replaceAll("-", "")}`
+    : params.paymentReference;
+  if (!payRef) {
+    return jsonResponse({ error: "Verified payment_reference is required" }, 400, params.origin);
+  }
+
+  const deliveryPrice = await loadServicePrice(params.admin, "delivery", 900, 15);
+
+  const { data: saved, error: saveErr } = await params.admin.rpc("request_home_exam_delivery", {
+    p_cert_id: params.certId,
+    p_city: params.city,
+    p_address: params.address,
+    p_whatsapp: params.whatsappNumber,
+    p_payment_reference: payRef,
+  });
 
   if (saveErr || !saved) {
-    return jsonResponse({ error: saveErr?.message ?? "Failed to save home exam delivery" }, 500, params.origin);
+    console.error("Failed to record home exam delivery:", saveErr);
+    return jsonResponse({ error: "Failed to save home exam delivery" }, 500, params.origin);
   }
 
   if (params.buyerEmail) {
@@ -272,41 +356,61 @@ async function handleHomeExamDelivery(params: {
       city: saved.city,
       address: saved.address,
       whatsappNumber: saved.whatsapp_number,
-      amountVes: Number(saved.fee_ves ?? deliveryVes),
+      amountVes: Number(saved.fee_ves ?? deliveryPrice.amountVes),
     });
   }
 
-  return jsonResponse(
-    {
-      delivery_id: saved.delivery_id,
-      cert_id: saved.cert_id,
-      holder_full_name: saved.holder_full_name ?? "",
-      holder_cedula: saved.holder_cedula ?? "",
-      city: saved.city,
-      address: saved.address,
-      whatsapp_number: saved.whatsapp_number,
-      fee_usd: saved.fee_usd,
-      fee_ves: Number(saved.fee_ves ?? deliveryVes),
-      paid: saved.paid,
-      status: saved.status,
-    },
-    200,
-    params.origin,
-  );
+  return jsonResponse(toDeliveryDto(saved, deliveryPrice.amountVes), 200, params.origin);
 }
 
-async function loadPriceVes(
+function toDeliveryDto(
+  row: {
+    delivery_id: string;
+    cert_id: string;
+    holder_full_name?: string | null;
+    holder_cedula?: string | null;
+    city: string;
+    address: string;
+    whatsapp_number: string;
+    fee_usd: number;
+    fee_ves?: number | string | null;
+    paid: boolean;
+    status: string;
+  },
+  fallbackVes = 900,
+) {
+  return {
+    delivery_id: row.delivery_id,
+    cert_id: row.cert_id,
+    holder_full_name: row.holder_full_name ?? "",
+    holder_cedula: row.holder_cedula ?? "",
+    city: row.city,
+    address: row.address,
+    whatsapp_number: row.whatsapp_number,
+    fee_usd: Number(row.fee_usd),
+    fee_ves: Number(row.fee_ves ?? fallbackVes),
+    paid: Boolean(row.paid),
+    status: row.status,
+  };
+}
+
+async function loadServicePrice(
   admin: ReturnType<typeof createClient>,
   code: "base" | "delivery",
-  fallback: number,
-): Promise<number> {
+  fallbackVes: number,
+  fallbackUsd: number,
+): Promise<{ amountVes: number; amountUsd: number }> {
   const { data } = await admin
     .from("service_pricing")
-    .select("amount_ves")
+    .select("amount_ves, amount_usd")
     .eq("code", code)
     .maybeSingle();
-  const parsed = Number(data?.amount_ves);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  const parsedVes = Number(data?.amount_ves);
+  const parsedUsd = Number(data?.amount_usd);
+  return {
+    amountVes: Number.isFinite(parsedVes) && parsedVes > 0 ? parsedVes : fallbackVes,
+    amountUsd: Number.isFinite(parsedUsd) && parsedUsd > 0 ? parsedUsd : fallbackUsd,
+  };
 }
 
 function formatVes(amount: number): string {
@@ -475,7 +579,8 @@ function escapeHtml(raw: string): string {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll("\"", "&quot;");
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function toScopedDto(

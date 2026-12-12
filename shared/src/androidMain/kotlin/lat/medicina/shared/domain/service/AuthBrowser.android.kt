@@ -36,7 +36,7 @@ object AndroidAuthBrowserBridge {
             if (parts.size == KEY_VALUE_PAIR_LIMIT) parts[0] to parts[1] else null
         }.toMap()
 
-        val token = params["access_token"]
+        val token = params["access_token"]?.let(Uri::decode)
         if (!token.isNullOrBlank()) {
             pendingCallbackToken = token
             saveAuthAccessToken(token)
@@ -112,12 +112,11 @@ actual fun switchActiveAccount(userId: String): AccountStoreState {
 actual fun signOutActiveAccount(): AccountStoreState {
     val current = loadAccountStore()
     val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
-    val nextAccount = remaining.lastOrNull()
     val nextState = AccountStoreState(
-        activeUserId = nextAccount?.userId,
+        activeUserId = null,
         accounts = remaining,
     )
-    persistAccountStore(nextState, nextAccount?.accessToken)
+    persistAccountStore(nextState, null)
     return nextState
 }
 

@@ -28,7 +28,7 @@ echo "== Deploying ${SLUG} to ${PROJECT_REF} =="
 curl --fail-with-body -sS -X POST \
   "https://api.supabase.com/v1/projects/${PROJECT_REF}/functions/deploy?slug=${SLUG}" \
   -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
-  -F "metadata={\"entrypoint_path\":\"index.ts\",\"name\":\"${SLUG}\",\"verify_jwt\":false};type=application/json" \
+  -F "metadata={\"entrypoint_path\":\"index.ts\",\"name\":\"${SLUG}\",\"verify_jwt\":${VERIFY_JWT:-true}};type=application/json" \
   -F "file=@${FUNC_FILE};filename=index.ts;type=application/typescript"
 
 echo
