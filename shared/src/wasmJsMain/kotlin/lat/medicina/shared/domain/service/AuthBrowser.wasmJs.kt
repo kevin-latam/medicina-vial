@@ -1,21 +1,102 @@
 package lat.medicina.shared.domain.service
 
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.js.Promise
 import kotlinx.browser.localStorage
+import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
+import kotlinx.coroutines.await
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
 
 private const val ACCOUNTS_KEY = "medicina_saved_accounts"
+private const val PKCE_VERIFIER_KEY = "sb_pkce_code_verifier"
+private const val QUERY_PAIR_LIMIT = 2
 
 private external fun decodeURIComponent(encodedURI: String): String
 
 private fun decodeParam(raw: String): String =
     runCatching { decodeURIComponent(raw) }.getOrDefault(raw)
 
+private fun jsGeneratePkcePair(): Promise<JsString> = js(
+    """(async () => {
+        try {
+            if (!globalThis.crypto || !globalThis.crypto.getRandomValues || !globalThis.crypto.subtle || !globalThis.TextEncoder) {
+                return "";
+            }
+            const toB64Url = (bytes) => {
+                let bin = "";
+                for (let i = 0; i < bytes.length; i += 1) {
+                    bin += String.fromCharCode(bytes[i]);
+                }
+                return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+            };
+            const randomBytes = new Uint8Array(32);
+            globalThis.crypto.getRandomValues(randomBytes);
+            const verifier = toB64Url(randomBytes);
+            const digest = await globalThis.crypto.subtle.digest(
+                "SHA-256",
+                new TextEncoder().encode(verifier)
+            );
+            const challenge = toB64Url(new Uint8Array(digest));
+            return verifier + "|" + challenge;
+        } catch (_) {
+            return "";
+        }
+    })()""",
+)
+
 actual fun launchAuthRedirect(url: String) {
     window.location.href = url
+}
+
+actual suspend fun createPkceChallenge(): PkceChallenge? {
+    val raw = runCatching { jsGeneratePkcePair().await().toString() }
+        .onFailure { error -> if (error is CancellationException) throw error }
+        .getOrNull()
+        ?.takeIf { it.contains("|") }
+    val parts = raw?.split("|", limit = QUERY_PAIR_LIMIT)
+    val pair = parts?.let { splitParts ->
+        val verifier = splitParts.getOrNull(0).orEmpty()
+        val challenge = splitParts.getOrNull(1).orEmpty()
+        if (verifier.isNotBlank() && challenge.isNotBlank()) {
+            sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier)
+            PkceChallenge(codeVerifier = verifier, codeChallenge = challenge)
+        } else {
+            null
+        }
+    }
+    return pair
+}
+
+actual fun readAuthCallbackPkceCode(): PkceCallback? {
+    val search = window.location.search.removePrefix("?")
+    val verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY)?.takeIf { it.isNotBlank() }
+    val entries = if (search.isNotBlank() && search.contains("code=") && verifier != null) {
+        search.split("&").mapNotNull { entry ->
+            val parts = entry.split("=", limit = QUERY_PAIR_LIMIT)
+            if (parts.size == QUERY_PAIR_LIMIT) parts[0] to parts[1] else null
+        }
+    } else {
+        emptyList()
+    }
+    val authCode = entries.firstOrNull { it.first == "code" }
+        ?.second
+        ?.let(::decodeParam)
+        ?.takeIf { it.isNotBlank() }
+    return if (authCode != null && verifier != null) {
+        sessionStorage.removeItem(PKCE_VERIFIER_KEY)
+        val remainingQuery = entries
+            .filterNot { it.first == "code" || it.first == "state" }
+            .joinToString("&") { (k, v) -> "$k=$v" }
+        val cleanQuery = if (remainingQuery.isNotBlank()) "?$remainingQuery" else ""
+        window.history.replaceState(null, "", "${window.location.pathname}$cleanQuery${window.location.hash}")
+        PkceCallback(authCode = authCode, codeVerifier = verifier)
+    } else {
+        null
+    }
 }
 
 actual fun readAuthCallbackAccessToken(): String? {
@@ -24,11 +105,10 @@ actual fun readAuthCallbackAccessToken(): String? {
         val params = hash.removePrefix("#")
             .split("&")
             .mapNotNull {
-                val parts = it.split("=", limit = 2)
-                if (parts.size == 2) parts[0] to parts[1] else null
+                val parts = it.split("=", limit = QUERY_PAIR_LIMIT)
+                if (parts.size == QUERY_PAIR_LIMIT) parts[0] to parts[1] else null
             }
             .toMap()
-
         val accessToken = params["access_token"]?.let(::decodeParam)
         if (!accessToken.isNullOrBlank()) {
             saveAuthAccessToken(accessToken)
@@ -36,7 +116,6 @@ actual fun readAuthCallbackAccessToken(): String? {
             return accessToken
         }
     }
-
     return localStorage.getItem("sb_access_token")
 }
 
@@ -78,7 +157,7 @@ actual fun signOutActiveAccount(): AccountStoreState {
     val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
     val nextState = AccountStoreState(
         activeUserId = null,
-        accounts = remaining
+        accounts = remaining,
     )
     localStorage.setItem(ACCOUNTS_KEY, Json.encodeToString(nextState))
     localStorage.removeItem("sb_access_token")
@@ -97,6 +176,8 @@ actual fun pushBrowserHistoryState(route: String) {
 
 actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
 
+actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Unit = {}
+
 actual fun readInitialVerifyToken(): String? {
     val hash = window.location.hash.removePrefix("#")
     val query = when {
@@ -106,8 +187,8 @@ actual fun readInitialVerifyToken(): String? {
     }
     return query.split("&")
         .mapNotNull { entry ->
-            val parts = entry.split("=", limit = 2)
-            if (parts.size == 2) parts[0] to parts[1] else null
+            val parts = entry.split("=", limit = QUERY_PAIR_LIMIT)
+            if (parts.size == QUERY_PAIR_LIMIT) parts[0] to parts[1] else null
         }
         .toMap()["t"]?.let(::decodeParam)
         ?.takeIf { it.isNotBlank() }

@@ -166,7 +166,7 @@ class SupabaseCertificateRepository(
         accessToken: String,
         certId: String,
     ): Result<HomeExamDelivery?> = safeSuspend {
-        val response = client.get("$baseUrl/rest/v1/home_exam_deliveries") {
+        val response = client.get("$baseUrl/rest/v1/user_home_exam_deliveries_view") {
             header("apikey", config.publishableKey)
             header("Authorization", "Bearer $accessToken")
             url {

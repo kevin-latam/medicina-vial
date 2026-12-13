@@ -186,16 +186,12 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "cert_id and payment_intent_id are required" }, 400, origin);
   }
 
-  // Verify ownership and include pickup_code + certificate_grade for accurate idempotent responses.
-  const { data: certRow, error: fetchError } = await admin
-    .from("certificates")
-    .select(
-      "cert_id, status, buyer_user_id, payment_intent_id, lock_expires_at, holder_full_name, holder_cedula, certificate_grade, issued_at, entitlement_expires_at, physical_claimed_at, office_address, pickup_instructions, pickup_code, pass_token",
-    )
-    .eq("cert_id", certId)
-    .eq("buyer_user_id", userId)
-    .eq("payment_intent_id", paymentIntentId)
-    .maybeSingle();
+  // Verify ownership and decrypt PII via service_role dispatch RPC.
+  const { data: certRow, error: fetchError } = await admin.rpc("get_certificate_for_dispatch", {
+    p_cert_id: certId,
+    p_user_id: userId,
+    p_payment_intent_id: paymentIntentId,
+  });
 
   if (fetchError || !certRow) {
     return jsonResponse({ error: "Reservation not found for user" }, 404, origin);
@@ -242,13 +238,11 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const { data: updatedRow, error: reloadError } = await admin
-    .from("certificates")
-    .select(
-      "cert_id, status, holder_full_name, holder_cedula, certificate_grade, issued_at, entitlement_expires_at, physical_claimed_at, office_address, pickup_instructions, pickup_code, pass_token",
-    )
-    .eq("cert_id", certId)
-    .single();
+  const { data: updatedRow, error: reloadError } = await admin.rpc("get_certificate_for_dispatch", {
+    p_cert_id: certId,
+    p_user_id: userId,
+    p_payment_intent_id: paymentIntentId,
+  });
 
   if (reloadError || !updatedRow) {
     return jsonResponse({ error: "Confirmed but failed to load scoped certificate" }, 500, origin);
@@ -299,25 +293,21 @@ async function handleHomeExamDelivery(params: {
     return jsonResponse({ error: "Delivery contact fields are outside allowed lengths" }, 400, params.origin);
   }
 
-  const { data: certRow, error: certErr } = await params.admin
-    .from("certificates")
-    .select("cert_id, status, holder_full_name, holder_cedula")
-    .eq("cert_id", params.certId)
-    .eq("buyer_user_id", params.userId)
-    .in("status", ["ACTIVE_TEMP", "PHYSICAL_CLAIMED"])
-    .maybeSingle();
+  const { data: certRow, error: certErr } = await params.admin.rpc("get_certificate_for_dispatch", {
+    p_cert_id: params.certId,
+    p_user_id: params.userId,
+    p_payment_intent_id: null,
+  });
 
-  if (certErr || !certRow) {
+  if (certErr || !certRow || (certRow.status !== "ACTIVE_TEMP" && certRow.status !== "PHYSICAL_CLAIMED")) {
     return jsonResponse({ error: "Active certificate not found for user" }, 404, params.origin);
   }
 
   // Prevent overwriting dispatched/completed deliveries or re-sending duplicate confirmation emails.
-  const { data: existingDelivery } = await params.admin
-    .from("home_exam_deliveries")
-    .select("delivery_id, cert_id, holder_full_name, holder_cedula, city, address, whatsapp_number, fee_usd, fee_ves, paid, status")
-    .eq("cert_id", params.certId)
-    .eq("buyer_user_id", params.userId)
-    .maybeSingle();
+  const { data: existingDelivery } = await params.admin.rpc("get_home_exam_delivery_for_dispatch", {
+    p_cert_id: params.certId,
+    p_user_id: params.userId,
+  });
 
   if (existingDelivery?.paid) {
     if (existingDelivery.status !== "SCHEDULED_PENDING") {
