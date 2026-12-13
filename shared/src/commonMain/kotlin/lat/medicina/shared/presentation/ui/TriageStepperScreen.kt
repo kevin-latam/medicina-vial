@@ -5,6 +5,7 @@ package lat.medicina.shared.presentation.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,7 +76,7 @@ fun TriageStepperScreen(
                 .padding(vertical = TriageFormMetrics.SECTION_SPACING_DP.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            DisableSelection {
+            SelectionContainer {
                 TriageFormGrid { widthModifier ->
                     Column(modifier = widthModifier) {
                         StepIndicator(step = step)
@@ -107,18 +108,30 @@ fun TriageStepperScreen(
 internal fun TriageFormGrid(
     content: @Composable (Modifier) -> Unit,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val horizontalPadding = if (maxWidth < TriageFormMetrics.MOBILE_BREAKPOINT_DP.dp) {
             TriageFormMetrics.COMPACT_HORIZONTAL_PADDING_DP.dp
         } else {
             TriageFormMetrics.WIDE_HORIZONTAL_PADDING_DP.dp
         }
-        content(
-            Modifier
-                .padding(horizontal = horizontalPadding)
-                .widthIn(max = TriageFormMetrics.MAX_FORM_WIDTH_DP.dp)
-                .fillMaxWidth(),
-        )
+        // The padding is applied to the full-width wrapper and the capped column is centred
+        // inside it, so the card, the indicator and the buttons share one centre line and the
+        // whole form sits in the middle of the screen rather than against its left edge.
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = TriageFormMetrics.MAX_FORM_WIDTH_DP.dp)
+                    .fillMaxWidth(),
+            ) {
+                content(Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

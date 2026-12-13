@@ -179,7 +179,7 @@ private fun CertificateListItemBadges(grade: Int, isClaimed: Boolean) {
             border = BorderStroke(1.dp, HeroInk),
         ) {
             Text(
-                text = "${grade}° GRADO",
+                text = "GRADO $grade",
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,

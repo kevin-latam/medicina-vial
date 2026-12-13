@@ -196,6 +196,12 @@ enum class BloodType(val labelEs: String) {
     AB_NEG("AB-"),
 }
 
+/**
+ * The grade of the certificate being issued, as it appears on the physical document.
+ *
+ * This is the grade of the *licence* (the driving certificate the holder applies for), not the
+ * holder's school grade: the server stores it on the certificate row and clamps it to 1..5.
+ */
 @Suppress("MagicNumber")
 @Serializable
 enum class CertificateGrade(val number: Int, val shortLabel: String) {
@@ -204,6 +210,10 @@ enum class CertificateGrade(val number: Int, val shortLabel: String) {
     GRADE_3(3, "3°"),
     GRADE_4(4, "4°"),
     GRADE_5(5, "5°"),
+    ;
+
+    /** Label shown on the certificate, e.g. "Grado 3". */
+    val labelEs: String get() = "Grado $number"
 }
 
 @Serializable

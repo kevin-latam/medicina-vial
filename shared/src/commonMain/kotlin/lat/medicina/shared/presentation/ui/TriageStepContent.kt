@@ -139,7 +139,7 @@ internal fun MedicalDataStepContent(
     }
 }
 
-/** Step 3: the school grade the certificate is issued for. */
+/** Step 3: the grade of the licence the certificate is issued for. */
 @Suppress("FunctionNaming")
 @Composable
 internal fun GradeStepContent(
@@ -147,8 +147,8 @@ internal fun GradeStepContent(
     onEvent: (TriageFormEvent) -> Unit,
 ) {
     LabeledChipRow(
-        title = "Grado",
-        options = CertificateGrade.entries.map { it to "${it.shortLabel} Grado" },
+        title = "Grado de la licencia",
+        options = CertificateGrade.entries.map { it to it.labelEs },
         isSelected = { it == uiState.certificateGrade },
         onSelect = { onEvent(TriageFormEvent.GradeSelected(it)) },
     )

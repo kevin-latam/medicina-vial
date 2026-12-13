@@ -64,7 +64,7 @@ sealed interface TriageFormEvent {
 enum class TriageStep(val titleEs: String) {
     IDENTITY("Datos de identidad"),
     MEDICAL_DATA("Datos médicos"),
-    GRADE("Grado escolar"),
+    GRADE("Grado de la licencia"),
     COLOR_EXAM("Examen de visión de color"),
     PAYMENT("Pago"),
     ;
