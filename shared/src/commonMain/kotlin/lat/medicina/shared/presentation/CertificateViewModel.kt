@@ -14,13 +14,20 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import lat.medicina.shared.domain.model.BiologicalSex
+import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CalendarDate
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.HomeExamDelivery
+import lat.medicina.shared.domain.model.CertificateGrade
+import lat.medicina.shared.domain.model.TriageDraft
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.model.formatCedulaOrNull
+import lat.medicina.shared.domain.model.passedAcuityScreening
+import lat.medicina.shared.domain.model.scoreAcuity
 import lat.medicina.shared.domain.model.scoreColorVision
+import lat.medicina.shared.domain.repository.TriageDraftRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
@@ -37,12 +44,16 @@ private const val MIN_WHATSAPP_DIGITS = 7
 private const val HOME_EXAM_MOCK_PAY_DELAY_MS = 2_500L
 private const val HOME_EXAM_FEE_USD = 15
 
+// Each parameter is a distinct use case the screen drives, so grouping them into a holder would
+// only add indirection without making the dependency set smaller.
+@Suppress("LongParameterList")
 class CertificateViewModel(
     private val loadCertificateUseCase: LoadCertificateUseCase,
     private val submitTriageAndReserveUseCase: SubmitTriageAndReserveUseCase,
     private val processPaymentIntentUseCase: ProcessPaymentIntentUseCase,
     private val releaseCertificateUseCase: ReleaseCertificateUseCase,
     private val requestHomeExamDeliveryUseCase: RequestHomeExamDeliveryUseCase,
+    private val triageDraftRepository: TriageDraftRepository,
     private val dateTimeProvider: DateTimeProvider,
 ) : ViewModel() {
 
@@ -53,20 +64,30 @@ class CertificateViewModel(
     val effects: SharedFlow<CertificateEffect> = _effects.asSharedFlow()
 
     private var paymentJob: Job? = null
+    private var draftJob: Job? = null
     private var attemptCounter: Int = 0
+    private var draftUserId: String? = null
 
-    fun onStartNewCertificate() {
+    fun onStartNewCertificate(userId: String? = null) {
         paymentJob?.cancel()
         _uiState.update {
             it.copy(
                 step = CertificateStep.Triage(TriageStep.IDENTITY),
                 fullNameError = null,
                 cedulaError = null,
+                fullNameInput = "",
+                cedulaDigitsInput = "",
+                colorVisionReadings = emptyMap(),
+                acuityReadings = emptyMap(),
+                astigmatismAnswer = null,
+                paymentReference = "",
+                paymentReferenceError = null,
                 activeCertId = null,
                 activeIdempotencyKey = null,
                 homeExam = HomeExamUiState(deliveryAmountVes = it.pricing.deliveryAmountVes),
             )
         }
+        if (!userId.isNullOrBlank()) restoreDraft(userId)
         viewModelScope.launch {
             requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
                 _uiState.update {
@@ -174,6 +195,7 @@ class CertificateViewModel(
                         }
                     } else {
                         _uiState.update { it.copy(step = CertificateStep.Triage(TriageStep.IDENTITY)) }
+                        restoreDraft(userId)
                     }
                 },
                 onFailure = { error ->
@@ -190,36 +212,108 @@ class CertificateViewModel(
     }
 
     fun onTriageEvent(event: TriageFormEvent) {
-        _uiState.update { state ->
-            when (event) {
-                is TriageFormEvent.FullNameChanged -> state.copy(
-                    fullNameInput = event.value,
-                    fullNameError = null,
-                )
-                is TriageFormEvent.CedulaPrefixSelected -> state.copy(
-                    cedulaPrefix = event.prefix,
-                    cedulaError = null,
-                )
-                is TriageFormEvent.CedulaDigitsChanged -> state.copy(
-                    cedulaDigitsInput = event.value,
-                    cedulaError = null,
-                )
-                is TriageFormEvent.BirthMonthSelected -> state.copy(birthMonth = event.month)
-                is TriageFormEvent.BirthYearSelected -> state.copy(birthYear = event.year)
-                is TriageFormEvent.SexSelected -> state.copy(selectedSex = event.sex)
-                is TriageFormEvent.BloodTypeSelected -> state.copy(bloodType = event.bloodType)
-                is TriageFormEvent.UsesGlassesSelected -> state.copy(usesGlasses = event.usesGlasses)
-                is TriageFormEvent.GradeSelected -> state.copy(certificateGrade = event.grade)
-                is TriageFormEvent.ColorVisionReadingChanged -> state.copy(
-                    colorVisionReadings = state.colorVisionReadings + (event.plateId to event.reading),
-                )
-                is TriageFormEvent.PaymentReferenceChanged -> state.copy(
-                    paymentReference = event.value,
-                    paymentReferenceError = null,
-                )
-                is TriageFormEvent.PaymentMethodSelected -> state.copy(paymentMethod = event.method)
-            }
+        _uiState.update { state -> state.applyTriageEvent(event) }
+        scheduleDraftSave()
+    }
+
+    /**
+     * Folds one [event] into the questionnaire state.
+     *
+     * Kept separate from [onTriageEvent] so each answer is a single line: the reducer stays readable
+     * as the questionnaire grows, and the save that follows it is written once rather than after
+     * every branch.
+     */
+    private fun CertificateUiState.applyTriageEvent(event: TriageFormEvent): CertificateUiState =
+        when (event) {
+            is TriageFormEvent.FullNameChanged,
+            is TriageFormEvent.CedulaPrefixSelected,
+            is TriageFormEvent.CedulaDigitsChanged,
+            is TriageFormEvent.BirthMonthSelected,
+            is TriageFormEvent.BirthYearSelected,
+            -> applyIdentityEvent(event)
+
+            else -> applyLaterStepEvent(event)
         }
+
+    /** Answers from the identity step, which are the only ones that carry a validation error. */
+    private fun CertificateUiState.applyIdentityEvent(event: TriageFormEvent): CertificateUiState =
+        when (event) {
+            is TriageFormEvent.FullNameChanged -> copy(
+                fullNameInput = event.value,
+                fullNameError = null,
+            )
+            is TriageFormEvent.CedulaPrefixSelected -> copy(
+                cedulaPrefix = event.prefix,
+                cedulaError = null,
+            )
+            is TriageFormEvent.CedulaDigitsChanged -> copy(
+                cedulaDigitsInput = event.value,
+                cedulaError = null,
+            )
+            is TriageFormEvent.BirthMonthSelected -> copy(birthMonth = event.month)
+            is TriageFormEvent.BirthYearSelected -> copy(birthYear = event.year)
+            else -> this
+        }
+
+    /**
+     * Answers from the medical, grade, exam and payment steps.
+     *
+     * These are all free selections with no validation error to clear, so they share one branch
+     * per event and differ only in the field they write.
+     */
+    private fun CertificateUiState.applyLaterStepEvent(event: TriageFormEvent): CertificateUiState =
+        when (event) {
+            is TriageFormEvent.SexSelected -> copy(selectedSex = event.sex)
+            is TriageFormEvent.BloodTypeSelected -> copy(bloodType = event.bloodType)
+            is TriageFormEvent.UsesGlassesSelected -> copy(usesGlasses = event.usesGlasses)
+            is TriageFormEvent.GradeSelected -> copy(certificateGrade = event.grade)
+            is TriageFormEvent.ColorVisionReadingChanged -> copy(
+                colorVisionReadings = colorVisionReadings + (event.plateId to event.reading),
+            )
+            is TriageFormEvent.AcuityReadingChanged -> copy(
+                acuityReadings = acuityReadings + (event.lineId to event.reading),
+            )
+            is TriageFormEvent.AstigmatismAnswerSelected -> copy(astigmatismAnswer = event.answer)
+            is TriageFormEvent.PaymentReferenceChanged -> copy(
+                paymentReference = event.value,
+                paymentReferenceError = null,
+            )
+            is TriageFormEvent.PaymentMethodSelected -> copy(paymentMethod = event.method)
+            else -> this
+        }
+
+    /**
+     * Persists the answers collected so far, without blocking the event handler.
+     *
+     * The previous save is cancelled first so a burst of keystrokes collapses into the single
+     * write that carries the final text, and the holder never waits on storage between two
+     * characters. Nothing is written before the first answer arrives, so merely opening the
+     * questionnaire does not leave a draft behind.
+     */
+    private fun scheduleDraftSave() {
+        val userId = draftUserId ?: return
+        val draft = _uiState.value.toTriageDraft()
+        if (draft.isEmpty) return
+        draftJob?.cancel()
+        draftJob = viewModelScope.launch {
+            triageDraftRepository.save(userId, draft)
+        }
+    }
+
+    /** Restores the answers saved on this device, so an interrupted questionnaire can be resumed. */
+    private fun restoreDraft(userId: String) {
+        draftUserId = userId
+        viewModelScope.launch {
+            val draft = triageDraftRepository.load(userId) ?: return@launch
+            _uiState.update { it.mergeDraft(draft) }
+        }
+    }
+
+    /** Drops the stored draft once the answers are safely part of a submitted request. */
+    private fun discardDraft() {
+        val userId = draftUserId ?: return
+        draftJob?.cancel()
+        viewModelScope.launch { triageDraftRepository.clear(userId) }
     }
 
     /** Advances to the next step of the questionnaire, validating the current one first. */
@@ -281,6 +375,10 @@ class CertificateViewModel(
             }
             problem == null
         }
+        // The exams have no text field to mark, so an unanswered exam simply holds the step. The
+        // screen already disables the button for the same reason, which is what the holder sees.
+        TriageStep.ACUITY_EXAM -> state.isAcuityComplete()
+        TriageStep.ASTIGMATISM_EXAM -> state.isAstigmatismComplete()
         else -> true
     }
 
@@ -324,6 +422,9 @@ class CertificateViewModel(
                 put("payment_reference", state.paymentReference.trim())
                 put("payment_method", state.paymentMethod.name)
                 put("color_vision_score", scoreColorVision(state.colorVisionReadings).toString())
+                put("acuity_score", scoreAcuity(state.acuityReadings).toString())
+                put("acuity_pass", if (passedAcuityScreening(state.acuityReadings)) "SI" else "NO")
+                put("astigmatism_answer", state.astigmatismAnswer?.id.orEmpty())
             },
         )
 
@@ -496,6 +597,7 @@ class CertificateViewModel(
             }
             is ReserveCertificateResult.Reserved -> {
                 val reservation = reserveResult.reservation
+                discardDraft()
                 _uiState.update { it.copy(activeCertId = reservation.certId) }
                 awaitPaymentOrRelease(
                     userId = userId,

@@ -43,6 +43,7 @@ private const val MONTH_FORMULA_DIV = 153L
 private const val MARCH_OFFSET = 3L
 private const val MONTHS_AFTER_DEC = 10L
 
+@Serializable
 enum class CedulaPrefix {
     V,
     E,

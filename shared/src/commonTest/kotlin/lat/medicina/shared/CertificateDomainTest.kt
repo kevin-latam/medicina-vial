@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import lat.medicina.shared.data.cache.InMemoryCertificateCache
 import lat.medicina.shared.data.remote.dto.UserCertificateViewDto
 import lat.medicina.shared.data.repository.MockCertificateRepository
+import lat.medicina.shared.domain.model.ACUITY_PASS_LINE_INDEX
+import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.CalendarDate
 import lat.medicina.shared.domain.model.CedulaPrefix
@@ -14,6 +16,7 @@ import lat.medicina.shared.domain.model.CertificateReservation
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.CertificateVerificationResult
 import lat.medicina.shared.domain.model.RuleOutcome
+import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.model.DEFAULT_ISHIHARA_PLATES
 import lat.medicina.shared.domain.model.ISHIHARA_PASS_THRESHOLD
 import lat.medicina.shared.domain.model.TriageRequest
@@ -21,7 +24,10 @@ import lat.medicina.shared.domain.model.formatCedulaOrNull
 import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
 import lat.medicina.shared.domain.model.formatRemainingCountdown
 import lat.medicina.shared.domain.model.formatVes
+import lat.medicina.shared.domain.model.bestAcuityLineIndex
+import lat.medicina.shared.domain.model.passedAcuityScreening
 import lat.medicina.shared.domain.model.passedColorVisionScreening
+import lat.medicina.shared.domain.model.scoreAcuity
 import lat.medicina.shared.domain.model.scoreColorVision
 import lat.medicina.shared.domain.repository.CertificateRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
@@ -321,6 +327,7 @@ class CertificateDomainTest {
         assertEquals("Bs. 1.200,00", formatVes(1200.0))
         assertEquals("Bs. 900,50", formatVes(900.5))
     }
+
     @Test
     fun colorVisionScoringIgnoresBlankReadingsAndTrimsWhitespace() {
         // Every plate read correctly: the score is the number of plates.
@@ -345,4 +352,43 @@ class CertificateDomainTest {
         assertTrue(passedColorVisionScreening(DEFAULT_ISHIHARA_PLATES.size))
     }
 
+
+    @Test
+    fun acuityScoringCountsOnlyTheLinesThatMatchAndTheSmallestCorrectLineDecidesThePass() {
+        val lines = DEFAULT_ACUITY_LINES
+        val best = lines[ACUITY_PASS_LINE_INDEX]
+
+        // Only the first two lines read correctly: not enough to pass the screen.
+        val short = mapOf(lines[0].id to lines[0].answer, lines[1].id to lines[1].answer.lowercase())
+        assertEquals(2, scoreAcuity(short, lines))
+        assertFalse(passedAcuityScreening(short, lines))
+
+        // Reading up to the threshold line passes, and a wrong answer above it does not cancel the
+        // better line that was read.
+        val passing = mapOf(lines[0].id to "XXXX", best.id to best.answer)
+        assertEquals(1, scoreAcuity(passing, lines))
+        assertEquals(ACUITY_PASS_LINE_INDEX, bestAcuityLineIndex(passing, lines))
+        assertTrue(passedAcuityScreening(passing, lines))
+    }
+
+    @Test
+    fun blankAcuityReadingsAreNotMistakesTheyJustDoNotScore() {
+        val lines = DEFAULT_ACUITY_LINES
+
+        // A holder who resolves nothing scores nothing and is not credited with a line index.
+        assertEquals(0, scoreAcuity(emptyMap(), lines))
+        assertNull(bestAcuityLineIndex(emptyMap(), lines))
+        assertFalse(passedAcuityScreening(emptyMap(), lines))
+
+        // Whitespace around a correct reading is not treated as a wrong answer.
+        val padded = mapOf(lines.first().id to "  ${lines.first().answer}  ")
+        assertEquals(1, scoreAcuity(padded, lines))
+    }
+
+    @Test
+    fun onlyAReportedDistortionCountsAsAnAstigmatismSymptom() {
+        assertFalse(AstigmatismAnswer.SHARP.indicatesDistortion)
+        assertTrue(AstigmatismAnswer.DISTORTED.indicatesDistortion)
+        assertTrue(AstigmatismAnswer.VERY_DISTORTED.indicatesDistortion)
+    }
 }

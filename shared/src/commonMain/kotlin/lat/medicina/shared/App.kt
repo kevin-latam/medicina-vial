@@ -158,7 +158,7 @@ private fun AppContent(
         if (activeUserId == null) {
             showAuth = true
         } else {
-            certificateViewModel.onStartNewCertificate()
+            certificateViewModel.onStartNewCertificate(activeUserId)
             navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
             pushBrowserHistoryState(AppDestination.Certificate.browserPath())
         }
@@ -257,7 +257,7 @@ private fun AppContent(
                                         onSelectCertificate = { cert ->
                                             certificateViewModel.onSelectCertificate(cert, token)
                                         },
-                                        onNewCertificate = certificateViewModel::onStartNewCertificate,
+                                        onNewCertificate = { certificateViewModel.onStartNewCertificate(activeUserId) },
                                         onSubmitTriage = {
                                             certificateViewModel.onSubmitTriage(
                                                 userId = activeUserId,

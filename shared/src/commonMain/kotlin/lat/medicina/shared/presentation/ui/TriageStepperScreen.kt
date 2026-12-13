@@ -187,6 +187,8 @@ private fun TriageStepCard(
                 TriageStep.MEDICAL_DATA -> MedicalDataStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.GRADE -> GradeStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.COLOR_EXAM -> ColorVisionStepContent(uiState = uiState, onEvent = onEvent)
+                TriageStep.ACUITY_EXAM -> AcuityStepContent(uiState = uiState, onEvent = onEvent)
+                TriageStep.ASTIGMATISM_EXAM -> AstigmatismStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.PAYMENT -> PaymentStepContent(uiState = uiState, onEvent = onEvent)
             }
         }

@@ -9,13 +9,16 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import lat.medicina.shared.data.cache.InMemoryCertificateCache
+import lat.medicina.shared.data.repository.InMemoryTriageDraftRepository
 import lat.medicina.shared.data.repository.MockCertificateRepository
 import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CalendarDate
 import lat.medicina.shared.domain.model.CedulaPrefix
 import lat.medicina.shared.domain.model.CertificateGrade
+import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.CertificateStatus
+import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
@@ -67,6 +70,7 @@ class CertificateViewModelTest {
             simulatedPaymentDelayMs = FIVE_SECONDS_MS,
         ),
         cache: InMemoryCertificateCache = InMemoryCertificateCache(),
+        drafts: InMemoryTriageDraftRepository = InMemoryTriageDraftRepository(),
     ): CertificateViewModel {
         val validate = ValidateTriageRulesUseCase(listOf(MustHaveAgeRule), fixedClock)
         return CertificateViewModel(
@@ -75,6 +79,7 @@ class CertificateViewModelTest {
             processPaymentIntentUseCase = ProcessPaymentIntentUseCase(repo, cache),
             releaseCertificateUseCase = ReleaseCertificateUseCase(repo),
             requestHomeExamDeliveryUseCase = RequestHomeExamDeliveryUseCase(repo),
+            triageDraftRepository = drafts,
             dateTimeProvider = fixedClock,
         )
     }
@@ -90,16 +95,21 @@ class CertificateViewModelTest {
     }
 
     /**
-     * Walks the four data steps so the flow sits on PAYMENT with a reference typed.
+     * Walks every step of the questionnaire so the flow sits on PAYMENT with a reference typed.
      *
-     * The medical and grade answers plus the colour-vision readings are filled in here as well, so
-     * a caller only has to supply the values a test actually cares about.
+     * All the answers are filled in here, so a caller only has to supply the values a test actually
+     * cares about. The acuity chart is answered on its first line, which is all the step requires.
      */
+    @Suppress("LongParameterList")
     private fun CertificateViewModel.advanceToPayment(
         userId: String = "user-1",
         accessToken: String = "tok-1",
         reference: String = "0098-1234-5678",
         colorVision: Map<String, String> = mapOf("plate_1" to "12", "plate_2" to "08", "plate_3" to "74"),
+        acuity: Map<String, String> = mapOf(
+            DEFAULT_ACUITY_LINES.first().id to DEFAULT_ACUITY_LINES.first().answer,
+        ),
+        astigmatism: AstigmatismAnswer = AstigmatismAnswer.SHARP,
     ) {
         fillIdentity()
         onTriageNext(userId, accessToken)
@@ -113,7 +123,96 @@ class CertificateViewModelTest {
             onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(plateId, reading))
         }
         onTriageNext(userId, accessToken)
+        acuity.forEach { (lineId, reading) ->
+            onTriageEvent(TriageFormEvent.AcuityReadingChanged(lineId, reading))
+        }
+        onTriageNext(userId, accessToken)
+        onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(astigmatism))
+        onTriageNext(userId, accessToken)
         onTriageEvent(TriageFormEvent.PaymentReferenceChanged(reference))
+    }
+
+    @Test
+    fun answersSurviveAnInterruptionBecauseTheyAreSavedOnTheDeviceAsTheyAreEntered() =
+        runTest(testDispatcher) {
+            val drafts = InMemoryTriageDraftRepository()
+            val vm = buildViewModel(drafts = drafts)
+            vm.onStartNewCertificate("user-1")
+
+            vm.fillIdentity(name = "García Pérez, Juan Carlos")
+            val firstLine = DEFAULT_ACUITY_LINES.first()
+            vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(firstLine.id, firstLine.answer))
+            vm.onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(AstigmatismAnswer.DISTORTED))
+            advanceUntilIdle()
+
+            val saved = assertNotNull(drafts.load("user-1"))
+            assertEquals("García Pérez, Juan Carlos", saved.fullName)
+            assertEquals("16460141", saved.cedulaDigits)
+            assertEquals(firstLine.answer, saved.acuityReadings[firstLine.id])
+            assertEquals(AstigmatismAnswer.DISTORTED, saved.astigmatismAnswer)
+
+            // A fresh session for the same holder starts on identity but carries the answers over,
+            // so the questionnaire can be resumed instead of re-answered.
+            val resumed = buildViewModel(drafts = drafts)
+            resumed.onStartNewCertificate("user-1")
+            advanceUntilIdle()
+
+            assertEquals(CertificateStep.Triage(TriageStep.IDENTITY), resumed.uiState.value.step)
+            assertEquals("García Pérez, Juan Carlos", resumed.uiState.value.fullNameInput)
+            assertEquals(AstigmatismAnswer.DISTORTED, resumed.uiState.value.astigmatismAnswer)
+        }
+
+    @Test
+    fun openingTheQuestionnaireWithoutAnsweringDoesNotLeaveADraftBehind() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(drafts = drafts)
+
+        vm.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+
+        assertNull(drafts.load("user-1"))
+    }
+
+    @Test
+    fun submittingClearsTheDraftBecauseTheAnswersAreNowInTheDatabase() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(drafts = drafts)
+        vm.onStartNewCertificate("user-1")
+
+        vm.advanceToPayment()
+        advanceUntilIdle()
+        assertNotNull(drafts.load("user-1"))
+
+        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.step is CertificateStep.ActiveTemporary)
+        assertNull(drafts.load("user-1"))
+    }
+
+    @Test
+    fun signingOutKeepsTheDraftButAnotherHolderNeverSeesIt() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(drafts = drafts)
+        vm.onStartNewCertificate("user-1")
+
+        vm.fillIdentity()
+        advanceUntilIdle()
+        assertNotNull(drafts.load("user-1"))
+
+        // Signing out is not a discard: the holder's own answers stay available so the
+        // questionnaire can still be resumed when they sign back in.
+        vm.onClearSession()
+        vm.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+        assertEquals("García Pérez, Juan Carlos", vm.uiState.value.fullNameInput)
+
+        // A different holder is keyed separately and starts from an empty questionnaire.
+        vm.onClearSession()
+        vm.onStartNewCertificate("user-2")
+        advanceUntilIdle()
+        assertEquals("", vm.uiState.value.fullNameInput)
+        assertNull(drafts.load("user-2"))
     }
 
     @Test
@@ -150,6 +249,24 @@ class CertificateViewModelTest {
         vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
         assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM), vm.uiState.value.step)
 
+        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.ACUITY_EXAM), vm.uiState.value.step)
+
+        // The acuity step holds until the first line is answered, because the score is only
+        // meaningful once the holder has reported something they could read.
+        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.ACUITY_EXAM), vm.uiState.value.step)
+
+        val firstLine = DEFAULT_ACUITY_LINES.first()
+        vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(firstLine.id, firstLine.answer))
+        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.ASTIGMATISM_EXAM), vm.uiState.value.step)
+
+        // The astigmatism step holds until the holder reports how the pattern looks.
+        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.ASTIGMATISM_EXAM), vm.uiState.value.step)
+
+        vm.onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(AstigmatismAnswer.SHARP))
         vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
         assertEquals(CertificateStep.Triage(TriageStep.PAYMENT), vm.uiState.value.step)
 

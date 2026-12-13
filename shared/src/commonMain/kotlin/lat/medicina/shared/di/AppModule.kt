@@ -6,6 +6,7 @@ import lat.medicina.shared.data.repository.InMemoryHandoffRepository
 import lat.medicina.shared.data.repository.InMemorySessionStateRepository
 import lat.medicina.shared.data.repository.MockCertificateRepository
 import lat.medicina.shared.data.repository.SupabaseAuthRepository
+import lat.medicina.shared.data.repository.createPlatformTriageDraftRepository
 import lat.medicina.shared.data.repository.SupabaseCertificateRepository
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.repository.AuthRepository
@@ -14,6 +15,7 @@ import lat.medicina.shared.domain.repository.CertificateRepository
 import lat.medicina.shared.domain.repository.EvaluationRecordRepository
 import lat.medicina.shared.domain.repository.HandoffRepository
 import lat.medicina.shared.domain.repository.SessionStateRepository
+import lat.medicina.shared.domain.repository.TriageDraftRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.SystemDateTimeProvider
 import lat.medicina.shared.domain.usecase.ConsolidateHandoffsUseCase
@@ -76,6 +78,9 @@ val appModule = module {
     // Digital Temporary Certificate & Triage Layer
     single<DateTimeProvider> { SystemDateTimeProvider() }
     single<CertificateCache> { createPlatformCertificateCache() }
+    // Exam answers are saved on the device as they are entered, so an interrupted questionnaire
+    // can be resumed instead of re-answered.
+    single<TriageDraftRepository> { createPlatformTriageDraftRepository() }
     single<CertificateRepository> {
         val useSupabase = getProperty("USE_SUPABASE_CERTIFICATES", "true") == "true"
         if (useSupabase) {

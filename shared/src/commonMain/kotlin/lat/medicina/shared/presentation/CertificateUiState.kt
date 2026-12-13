@@ -1,13 +1,16 @@
 package lat.medicina.shared.presentation
 
+import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CedulaPrefix
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateGrade
+import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.PaymentMethod
 import lat.medicina.shared.domain.model.ServicePricing
+import lat.medicina.shared.domain.model.TriageDraft
 import lat.medicina.shared.domain.model.formatCedulaOrNull
 
 private const val DEFAULT_BIRTH_MONTH = 5
@@ -50,6 +53,8 @@ sealed interface TriageFormEvent {
     data class UsesGlassesSelected(val usesGlasses: Boolean) : TriageFormEvent
     data class GradeSelected(val grade: CertificateGrade) : TriageFormEvent
     data class ColorVisionReadingChanged(val plateId: String, val reading: String) : TriageFormEvent
+    data class AcuityReadingChanged(val lineId: String, val reading: String) : TriageFormEvent
+    data class AstigmatismAnswerSelected(val answer: AstigmatismAnswer) : TriageFormEvent
     data class PaymentReferenceChanged(val value: String) : TriageFormEvent
     data class PaymentMethodSelected(val method: PaymentMethod) : TriageFormEvent
 }
@@ -66,6 +71,8 @@ enum class TriageStep(val titleEs: String) {
     MEDICAL_DATA("Datos médicos"),
     GRADE("Grado de la licencia"),
     COLOR_EXAM("Examen de visión de color"),
+    ACUITY_EXAM("Examen de agudeza visual"),
+    ASTIGMATISM_EXAM("Examen de astigmatismo"),
     PAYMENT("Pago"),
     ;
 
@@ -109,6 +116,8 @@ data class CertificateUiState(
     val usesGlasses: Boolean = false,
     val certificateGrade: CertificateGrade = CertificateGrade.GRADE_3,
     val colorVisionReadings: Map<String, String> = emptyMap(),
+    val acuityReadings: Map<String, String> = emptyMap(),
+    val astigmatismAnswer: AstigmatismAnswer? = null,
     val paymentReference: String = "",
     val paymentReferenceError: String? = null,
     val paymentMethod: PaymentMethod = PaymentMethod.PAGO_MOVIL,
@@ -153,6 +162,62 @@ internal fun CertificateUiState.paymentReferenceProblem(): String? =
  */
 internal fun CertificateUiState.canProceedFrom(step: TriageStep): Boolean = when (step) {
     TriageStep.IDENTITY -> isIdentityComplete()
+    TriageStep.ACUITY_EXAM -> isAcuityComplete()
+    TriageStep.ASTIGMATISM_EXAM -> isAstigmatismComplete()
     TriageStep.PAYMENT -> paymentReferenceProblem() == null
     else -> true
 }
+
+/**
+ * Whether the holder has started the acuity chart.
+ *
+ * Only the first line is required. Answering a smaller line blank is a real observation — it means
+ * the holder could not resolve it — so demanding an answer for every line would push them into
+ * guessing and would make the score meaningless.
+ */
+internal fun CertificateUiState.isAcuityComplete(): Boolean {
+    val firstLine = DEFAULT_ACUITY_LINES.firstOrNull() ?: return true
+    return !acuityReadings[firstLine.id].isNullOrBlank()
+}
+
+/** Whether the holder has reported how the astigmatism pattern looks. */
+internal fun CertificateUiState.isAstigmatismComplete(): Boolean = astigmatismAnswer != null
+
+/** Snapshot of the questionnaire answers, for durable storage on the device. */
+internal fun CertificateUiState.toTriageDraft(): TriageDraft = TriageDraft(
+    fullName = fullNameInput,
+    cedulaPrefix = cedulaPrefix,
+    cedulaDigits = cedulaDigitsInput,
+    birthMonth = birthMonth,
+    birthYear = birthYear,
+    biologicalSex = selectedSex,
+    bloodType = bloodType,
+    usesGlasses = usesGlasses,
+    certificateGrade = certificateGrade,
+    colorVisionReadings = colorVisionReadings,
+    acuityReadings = acuityReadings,
+    astigmatismAnswer = astigmatismAnswer,
+)
+
+/**
+ * Restores a stored [draft] into this state.
+ *
+ * Only the answers are restored. The step, the payment reference and the certificate identifiers
+ * are deliberately left alone: a draft is a record of what the holder answered, not of where they
+ * were, and reopening the questionnaire on the payment step without a live reservation would be
+ * wrong.
+ */
+internal fun CertificateUiState.mergeDraft(draft: TriageDraft): CertificateUiState = copy(
+    fullNameInput = draft.fullName,
+    cedulaPrefix = draft.cedulaPrefix,
+    cedulaDigitsInput = draft.cedulaDigits,
+    birthMonth = draft.birthMonth,
+    birthYear = draft.birthYear,
+    selectedSex = draft.biologicalSex,
+    bloodType = draft.bloodType,
+    usesGlasses = draft.usesGlasses,
+    certificateGrade = draft.certificateGrade,
+    colorVisionReadings = draft.colorVisionReadings,
+    acuityReadings = draft.acuityReadings,
+    astigmatismAnswer = draft.astigmatismAnswer,
+)
