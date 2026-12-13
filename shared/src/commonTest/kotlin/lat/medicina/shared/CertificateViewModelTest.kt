@@ -1,5 +1,6 @@
 package lat.medicina.shared
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -503,15 +504,15 @@ class CertificateViewModelTest {
         advanceUntilIdle()
         assertNotNull(drafts.load("user-del-2"))
 
-        var completed = false
+        val completed = CompletableDeferred<Unit>()
         vm.onDeleteAllUserData(
             userId = "user-del-2",
             accessToken = "token-del-2",
-            onComplete = { completed = true },
+            onComplete = { completed.complete(Unit) },
         )
         advanceUntilIdle()
 
-        assertTrue(completed)
+        completed.await()
         assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(firstCertId))
         assertNull(cache.getCached("user-del-2"))
         assertNull(drafts.load("user-del-2"))
