@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import lat.medicina.shared.data.cache.InMemoryCertificateCache
 import lat.medicina.shared.data.remote.dto.UserCertificateViewDto
 import lat.medicina.shared.data.repository.MockCertificateRepository
+import lat.medicina.shared.domain.model.ACUITY_PASS_LINE_INDEX
+import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.BiologicalSex
 import lat.medicina.shared.domain.model.CalendarDate
 import lat.medicina.shared.domain.model.CedulaPrefix
@@ -14,11 +16,19 @@ import lat.medicina.shared.domain.model.CertificateReservation
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.CertificateVerificationResult
 import lat.medicina.shared.domain.model.RuleOutcome
+import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
+import lat.medicina.shared.domain.model.DEFAULT_ISHIHARA_PLATES
+import lat.medicina.shared.domain.model.ISHIHARA_PASS_THRESHOLD
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.model.formatCedulaOrNull
 import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
 import lat.medicina.shared.domain.model.formatRemainingCountdown
 import lat.medicina.shared.domain.model.formatVes
+import lat.medicina.shared.domain.model.bestAcuityLineIndex
+import lat.medicina.shared.domain.model.passedAcuityScreening
+import lat.medicina.shared.domain.model.passedColorVisionScreening
+import lat.medicina.shared.domain.model.scoreAcuity
+import lat.medicina.shared.domain.model.scoreColorVision
 import lat.medicina.shared.domain.repository.CertificateRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.PassTokenVerifier
@@ -316,5 +326,100 @@ class CertificateDomainTest {
         assertEquals("VENCIDO", formatRemainingCountdown(1000L, 2000L))
         assertEquals("Bs. 1.200,00", formatVes(1200.0))
         assertEquals("Bs. 900,50", formatVes(900.5))
+    }
+
+    @Test
+    fun colorVisionScoringIgnoresBlankReadingsAndTrimsWhitespace() {
+        // Every plate read correctly: the score is the number of plates.
+        assertEquals(
+            DEFAULT_ISHIHARA_PLATES.size,
+            scoreColorVision(mapOf("plate_1" to "12", "plate_2" to "08", "plate_3" to "74")),
+        )
+        // Blank readings are not counted at all, so a holder who sees nothing still gets credit
+        // for the plates they did read instead of being failed for the blanks.
+        assertEquals(1, scoreColorVision(mapOf("plate_1" to "12", "plate_2" to "", "plate_3" to "  ")))
+        // A wrong reading scores nothing, and surrounding whitespace on a right one does not cost.
+        assertEquals(0, scoreColorVision(mapOf("plate_1" to "21")))
+        assertEquals(1, scoreColorVision(mapOf("plate_1" to "  12  ")))
+        assertEquals(0, scoreColorVision(emptyMap()))
+    }
+
+    @Test
+    fun colorVisionPassThresholdIsInclusiveAndBelowPlateCount() {
+        assertTrue(ISHIHARA_PASS_THRESHOLD < DEFAULT_ISHIHARA_PLATES.size)
+        assertFalse(passedColorVisionScreening(ISHIHARA_PASS_THRESHOLD - 1))
+        assertTrue(passedColorVisionScreening(ISHIHARA_PASS_THRESHOLD))
+        assertTrue(passedColorVisionScreening(DEFAULT_ISHIHARA_PLATES.size))
+    }
+
+
+    @Test
+    fun acuityScoringCountsOnlyTheLinesThatMatchAndTheSmallestCorrectLineDecidesThePass() {
+        val lines = DEFAULT_ACUITY_LINES
+        val best = lines[ACUITY_PASS_LINE_INDEX]
+
+        // Only the first two lines read correctly: not enough to pass the screen.
+        val short = mapOf(lines[0].id to lines[0].answer, lines[1].id to lines[1].answer.lowercase())
+        assertEquals(2, scoreAcuity(short, lines))
+        assertFalse(passedAcuityScreening(short, lines))
+
+        // Reading up to the threshold line passes, and a wrong answer above it does not cancel the
+        // better line that was read.
+        val passing = mapOf(lines[0].id to "XXXX", best.id to best.answer)
+        assertEquals(1, scoreAcuity(passing, lines))
+        assertEquals(ACUITY_PASS_LINE_INDEX, bestAcuityLineIndex(passing, lines))
+        assertTrue(passedAcuityScreening(passing, lines))
+    }
+
+    @Test
+    fun blankAcuityReadingsAreNotMistakesTheyJustDoNotScore() {
+        val lines = DEFAULT_ACUITY_LINES
+
+        // A holder who resolves nothing scores nothing and is not credited with a line index.
+        assertEquals(0, scoreAcuity(emptyMap(), lines))
+        assertNull(bestAcuityLineIndex(emptyMap(), lines))
+        assertFalse(passedAcuityScreening(emptyMap(), lines))
+
+        // Whitespace around a correct reading is not treated as a wrong answer.
+        val padded = mapOf(lines.first().id to "  ${lines.first().answer}  ")
+        assertEquals(1, scoreAcuity(padded, lines))
+    }
+
+    @Test
+    fun onlyAReportedDistortionCountsAsAnAstigmatismSymptom() {
+        assertFalse(AstigmatismAnswer.SHARP.indicatesDistortion)
+        assertTrue(AstigmatismAnswer.DISTORTED.indicatesDistortion)
+        assertTrue(AstigmatismAnswer.VERY_DISTORTED.indicatesDistortion)
+    }
+
+    @Test
+    fun acuityLinesProvideNonTechnicalLabelsWithoutPixelJargon() {
+        DEFAULT_ACUITY_LINES.forEach { line ->
+            assertTrue(line.sizeLabelEs.isNotBlank())
+            assertFalse(line.sizeLabelEs.contains("px", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun mockRepositoryDeleteCertificateAndDeleteAllWipePii() = runTest {
+        val clock = MutableFakeDateTimeProvider(
+            currentDate = CalendarDate(2026, 12, 9),
+            currentEpochMs = BASE_EPOCH_MS,
+        )
+        val repo = MockCertificateRepository(dateTimeProvider = clock, simulatedPaymentDelayMs = 0L)
+        val request = TriageRequest(
+            dateOfBirth = CalendarDate(1994, 5, 18),
+            sex = BiologicalSex.FEMALE,
+        )
+
+        val res = repo.reserve("tok-wipe", request, "idem-wipe-1").getOrThrow()
+        val entitlement = repo.awaitPaymentConfirmation("tok-wipe", res.certId, res.paymentIntentId).getOrThrow()
+        assertTrue(repo.verifyPassToken(requireNotNull(entitlement.passToken)).getOrThrow().valid)
+
+        val deleted = repo.deleteUserCertificate("tok-wipe", res.certId).getOrThrow()
+        assertTrue(deleted)
+        assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(res.certId))
+        assertNull(repo.inspectTriageRequestForTest(res.certId))
+        assertFalse(repo.verifyPassToken(requireNotNull(entitlement.passToken)).getOrThrow().valid)
     }
 }

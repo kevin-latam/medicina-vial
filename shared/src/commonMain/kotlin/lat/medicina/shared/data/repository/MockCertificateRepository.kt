@@ -57,9 +57,18 @@ class MockCertificateRepository(
             buyerKey = null
             triageRequest = null
             lockExpiresAtEpochMs = null
+            issuedAtEpochMs = null
+            entitlementExpiresAtEpochMs = null
+            physicalClaimedAtEpochMs = null
+            claimedByStaffId = null
             paymentIntentId = null
             pickupCode = null
             passToken = null
+        }
+
+        fun voidAndWipe() {
+            resetToAvailable()
+            status = CertificateStatus.VOID
         }
 
         fun toEntitlement(): CertificateEntitlement {
@@ -235,6 +244,41 @@ class MockCertificateRepository(
         return Result.success(delivery)
     }
 
+    override suspend fun deleteUserCertificate(
+        accessToken: String,
+        certId: String?,
+    ): Result<Boolean> {
+        val owned = rows.filter {
+            it.buyerKey == accessToken && it.status != CertificateStatus.AVAILABLE
+        }
+        val target = if (certId != null) {
+            owned.firstOrNull { it.certId == certId }
+        } else {
+            owned.maxByOrNull { it.issuedAtEpochMs ?: 0L }
+        }
+        if (target != null) {
+            deliveries.remove(target.certId)
+            if (target.status == CertificateStatus.RESERVED) {
+                target.resetToAvailable()
+            } else {
+                target.voidAndWipe()
+            }
+        }
+        return Result.success(target != null)
+    }
+
+    override suspend fun deleteAllUserData(accessToken: String): Result<Unit> {
+        rows.filter { it.buyerKey == accessToken }.forEach { row ->
+            deliveries.remove(row.certId)
+            if (row.status == CertificateStatus.RESERVED) {
+                row.resetToAvailable()
+            } else {
+                row.voidAndWipe()
+            }
+        }
+        return Result.success(Unit)
+    }
+
     /**
      * Office-desk physical reclamation (staff-side operation, exposed here for domain tests).
      */
@@ -280,6 +324,9 @@ class MockCertificateRepository(
 
     internal fun inspectStatusForTest(certId: String): CertificateStatus? =
         rows.firstOrNull { it.certId == certId }?.status
+
+    internal fun inspectTriageRequestForTest(certId: String): TriageRequest? =
+        rows.firstOrNull { it.certId == certId }?.triageRequest
 
     internal fun inspectSerialIndexForTest(certId: String): Int? =
         rows.firstOrNull { it.certId == certId }?.serialIndex

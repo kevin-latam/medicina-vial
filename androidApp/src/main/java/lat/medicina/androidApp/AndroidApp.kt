@@ -2,6 +2,7 @@ package lat.medicina.androidApp
 
 import android.app.Application
 import lat.medicina.shared.data.cache.AndroidCertificateCacheHolder
+import lat.medicina.shared.data.repository.AndroidTriageDraftStoreHolder
 import lat.medicina.shared.di.initKoin
 import lat.medicina.shared.di.initLogger
 import lat.medicina.shared.domain.service.AndroidAuthBrowserBridge
@@ -14,6 +15,7 @@ class AndroidApp : Application() {
 
         AndroidAuthBrowserBridge.initialize(this)
         AndroidCertificateCacheHolder.initialize(this)
+        AndroidTriageDraftStoreHolder.initialize(this)
         initLogger(isDebug = BuildConfig.DEBUG)
 
         initKoin {

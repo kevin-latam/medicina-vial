@@ -27,6 +27,7 @@ import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.HomeExamEvent
 import lat.medicina.shared.presentation.TriageFormEvent
+import lat.medicina.shared.presentation.canProceedFrom
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 
@@ -35,10 +36,13 @@ private const val CARD_PADDING_DP = 24
 
 data class CertificateFlowActions(
     val onTriageEvent: (TriageFormEvent) -> Unit,
+    val onTriageNext: () -> Unit = {},
+    val onTriageBack: () -> Unit = {},
     val onHomeExamEvent: (HomeExamEvent) -> Unit = {},
     val onSelectCertificate: (CertificateEntitlement) -> Unit = {},
+    val onDeleteCertificate: (String) -> Unit = {},
     val onNewCertificate: () -> Unit = {},
-    val onSubmitTriage: () -> Unit,
+    val onSubmitTriage: () -> Unit = {},
     val onCancelPayment: () -> Unit,
     val onCopyPickupCode: (String) -> Unit,
     val onRefresh: () -> Unit,
@@ -73,18 +77,20 @@ fun CertificateFlowScreen(
             statusMessageEs = "Verificando tu certificado temporal…",
             modifier = modifier,
         )
-        is CertificateStep.TriageCapture -> TriageFormScreen(
+        is CertificateStep.Triage -> TriageStepperScreen(
             uiState = uiState,
-            actions = TriageFormActions(
-                onEvent = actions.onTriageEvent,
-                onNext = actions.onSubmitTriage,
-                onBack = actions.onBackHome,
-            ),
+            step = step.step,
+            canProceed = uiState.canProceedFrom(step.step),
+            onEvent = actions.onTriageEvent,
+            onNext = actions.onTriageNext,
+            onBack = actions.onTriageBack,
             modifier = modifier,
         )
         is CertificateStep.CertificateList -> CertificateListScreen(
             certificates = step.certificates,
             onSelectCertificate = actions.onSelectCertificate,
+            onDeleteCertificate = actions.onDeleteCertificate,
+            isDeletingData = uiState.isDeletingData,
             onNewCertificate = actions.onNewCertificate,
             onBackHome = actions.onBackHome,
             modifier = modifier,

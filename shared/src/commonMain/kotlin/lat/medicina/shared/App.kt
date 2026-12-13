@@ -1,5 +1,6 @@
 package lat.medicina.shared
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,18 +9,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -34,11 +41,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,22 +66,24 @@ import lat.medicina.shared.domain.service.readInitialVerifyToken
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateEffect
+import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.CertificateViewModel
 import lat.medicina.shared.presentation.VerifyCertificateUiState
 import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import lat.medicina.shared.presentation.navigation.AppDestination
+import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.AppDrawerActions
 import lat.medicina.shared.presentation.ui.AppDrawerSheet
 import lat.medicina.shared.presentation.ui.AuthScreen
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.IntroScreen
-import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.ui.theme.StampRed
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.medicina_logo
 import org.jetbrains.compose.resources.painterResource
@@ -89,7 +98,7 @@ private const val HEADER_LOGO_HEIGHT_DP = 48
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
-    "© 2026 CONTIGO INGENIERÍA DIGITAL 0110 C.A. · Todos los derechos reservados"
+    "© 2026 CONTIGO INGENIERÍA DIGITAL 0110 C.A. · Entorno DEMO (sin validez oficial)"
 
 @Suppress("FunctionNaming")
 @Composable
@@ -117,20 +126,25 @@ private fun AppContent(
         else AppDestination.Home
     }
     val clipboardManager = LocalClipboardManager.current
+    val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val isHomeSelected = backStackEntry?.destination?.hasRoute<AppDestination.Certificate>() != true
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showAuth by remember { mutableStateOf(false) }
+    var showDeleteAllConfirmation by remember { mutableStateOf(false) }
 
     val activeUserId = accountStore.activeUserId
         ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
 
     LaunchedEffect(certificateViewModel) {
         certificateViewModel.effects.collect { effect ->
-            if (effect is CertificateEffect.CopyPickupCode) {
-                clipboardManager.setText(AnnotatedString(effect.code))
+            when (effect) {
+                is CertificateEffect.CopyPickupCode ->
+                    clipboardManager.setText(AnnotatedString(effect.code))
+                is CertificateEffect.ShowSnackbar ->
+                    snackbarHostState.showSnackbar(effect.message)
             }
         }
     }
@@ -158,7 +172,7 @@ private fun AppContent(
         if (activeUserId == null) {
             showAuth = true
         } else {
-            certificateViewModel.onStartNewCertificate()
+            certificateViewModel.onStartNewCertificate(activeUserId)
             navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
             pushBrowserHistoryState(AppDestination.Certificate.browserPath())
         }
@@ -186,6 +200,7 @@ private fun AppContent(
                         AppDrawerSheet(
                             accountStore = accountStore,
                             isHomeSelected = isHomeSelected,
+                            isDeletingData = certificateState.isDeletingData,
                             actions = AppDrawerActions(
                                 onGoHome = {
                                     scope.launch { drawerState.close() }
@@ -209,13 +224,21 @@ private fun AppContent(
                                     authViewModel.signOutActiveAccount()
                                     navController.popBackStack<AppDestination.Home>(inclusive = false)
                                 },
+                                onDeleteAllData = {
+                                    scope.launch { drawerState.close() }
+                                    showDeleteAllConfirmation = true
+                                },
                             ),
                         )
                     }
                 },
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Scaffold(modifier = modifier, containerColor = BabyBlue) { paddingValues ->
+                    Scaffold(
+                        modifier = modifier,
+                        containerColor = BabyBlue,
+                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    ) { paddingValues ->
                         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
                             Column(modifier = Modifier.fillMaxSize().background(BabyBlue)) {
                                 val activeAccountEmail = accountStore.accounts
@@ -238,13 +261,33 @@ private fun AppContent(
                                     onVerifyToken = verifyViewModel::verify,
                                     certificateActions = CertificateFlowActions(
                                         onTriageEvent = certificateViewModel::onTriageEvent,
+                                        onTriageNext = {
+                                            certificateViewModel.onTriageNext(
+                                                userId = activeUserId,
+                                                accessToken = token,
+                                            )
+                                        },
+                                        onTriageBack = {
+                                            certificateViewModel.onTriageBack(
+                                                onExit = {
+                                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                                },
+                                            )
+                                        },
                                         onHomeExamEvent = { event ->
                                             certificateViewModel.onHomeExamEvent(event, token)
                                         },
                                         onSelectCertificate = { cert ->
                                             certificateViewModel.onSelectCertificate(cert, token)
                                         },
-                                        onNewCertificate = certificateViewModel::onStartNewCertificate,
+                                        onDeleteCertificate = { certId ->
+                                            certificateViewModel.onDeleteUserCertificate(
+                                                userId = activeUserId,
+                                                accessToken = token,
+                                                certId = certId,
+                                            )
+                                        },
+                                        onNewCertificate = { certificateViewModel.onStartNewCertificate(activeUserId) },
                                         onSubmitTriage = {
                                             certificateViewModel.onSubmitTriage(
                                                 userId = activeUserId,
@@ -280,6 +323,25 @@ private fun AppContent(
                                     onClose = { showAuth = false },
                                 )
                             }
+                            if (showDeleteAllConfirmation) {
+                                val currentToken = authViewModel.activeAccessToken()
+                                DeleteConfirmationDialog(
+                                    onConfirm = {
+                                        showDeleteAllConfirmation = false
+                                        certificateViewModel.onDeleteAllUserData(
+                                            userId = activeUserId,
+                                            accessToken = currentToken,
+                                            onComplete = {
+                                                authViewModel.signOutActiveAccount()
+                                                navController.popBackStack<AppDestination.Home>(
+                                                    inclusive = false,
+                                                )
+                                            },
+                                        )
+                                    },
+                                    onDismiss = { showDeleteAllConfirmation = false },
+                                )
+                            }
                         }
                     }
                 }
@@ -296,6 +358,7 @@ private fun AppTopBar(
     onOpenDrawer: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isCompact = maxWidth < MOBILE_BREAKPOINT_DP.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -312,20 +375,26 @@ private fun AppTopBar(
             } else {
                 1f
             }
-            Image(
-                painter = logoPainter,
-                contentDescription = "medicina.lat",
-                modifier = Modifier
-                    .height(HEADER_LOGO_HEIGHT_DP.dp)
-                    .width((HEADER_LOGO_HEIGHT_DP * logoAspect).dp)
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClick = onLogoClick,
-                    ),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Image(
+                    painter = logoPainter,
+                    contentDescription = "medicina.lat",
+                    modifier = Modifier
+                        .height(HEADER_LOGO_HEIGHT_DP.dp)
+                        .width((HEADER_LOGO_HEIGHT_DP * logoAspect).dp)
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClick = onLogoClick,
+                        ),
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                )
+                DemoModeBadge(isCompact = isCompact)
+            }
             AccountAvatarButton(
                 accountEmail = accountEmail,
                 onClick = onOpenDrawer,
@@ -334,13 +403,82 @@ private fun AppTopBar(
     }
 }
 
+@Suppress("FunctionNaming")
+@Composable
+private fun DemoModeBadge(isCompact: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = HeroCream,
+        border = BorderStroke(1.5.dp, HeroInk),
+    ) {
+        Text(
+            text = if (isCompact) "DEMO" else "DEMO · NO OFICIAL",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.ExtraBold,
+            color = HeroInk,
+        )
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun DeleteConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HeroCream,
+        titleContentColor = HeroInk,
+        textContentColor = HeroInk,
+        title = {
+            Text(
+                text = "¿Eliminar todos tus datos?",
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(
+                text = "Se eliminarán todos tus certificados, evaluaciones médicas, envíos a " +
+                    "domicilio, borradores cifrados y credenciales locales en este navegador. " +
+                    "Esta acción no se puede deshacer.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StampRed,
+                    contentColor = HeroCream,
+                ),
+            ) {
+                Text(
+                    text = "Sí, eliminar todo",
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                border = BorderStroke(1.dp, HeroInk),
+            ) {
+                Text("Cancelar", color = HeroInk)
+            }
+        },
+    )
+}
+
 @Suppress("FunctionNaming", "LongParameterList")
 @Composable
 private fun AppMainNavHost(
     navController: NavHostController,
     startDestination: AppDestination,
     isAuthLoading: Boolean,
-    certificateState: lat.medicina.shared.presentation.CertificateUiState,
+    certificateState: CertificateUiState,
     verifyState: VerifyCertificateUiState,
     onVerifyToken: (String) -> Unit,
     certificateActions: CertificateFlowActions,
@@ -406,9 +544,9 @@ private fun AppFooter() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(FOOTER_HEIGHT_DP.dp)
+            .defaultMinSize(minHeight = FOOTER_HEIGHT_DP.dp)
             .background(HeroInk.copy(alpha = FOOTER_BG_ALPHA))
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

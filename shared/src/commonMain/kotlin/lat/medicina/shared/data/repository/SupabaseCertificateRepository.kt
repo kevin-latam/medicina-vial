@@ -10,6 +10,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import lat.medicina.shared.data.remote.dto.DeleteCertificateRpcRequestDto
+import lat.medicina.shared.data.remote.dto.DeleteCertificateRpcResponseDto
 import lat.medicina.shared.data.remote.dto.HomeExamDeliveryDto
 import lat.medicina.shared.data.remote.dto.HomeExamEdgeRequestDto
 import lat.medicina.shared.data.remote.dto.PaymentIntentCheckRequestDto
@@ -30,11 +32,12 @@ import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.ServicePricing
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.repository.CertificateRepository
+import lat.medicina.shared.domain.repository.UserDataErasureRepository
 
 class SupabaseCertificateRepository(
     private val client: HttpClient,
     private val config: AuthConfig,
-) : CertificateRepository {
+) : CertificateRepository, UserDataErasureRepository by SupabaseUserDataErasureRepository(client, config) {
 
     private val baseUrl: String
         get() = config.supabaseUrl.trimEnd('/')
@@ -207,9 +210,51 @@ class SupabaseCertificateRepository(
         )
         response.body<HomeExamDeliveryDto>().toDomain()
     }
-
-    private suspend inline fun <T> safeSuspend(block: () -> T): Result<T> =
-        runCatching { block() }.onFailure { error ->
-            if (error is CancellationException) throw error
-        }
 }
+
+private class SupabaseUserDataErasureRepository(
+    private val client: HttpClient,
+    private val config: AuthConfig,
+) : UserDataErasureRepository {
+    private val baseUrl: String
+        get() = config.supabaseUrl.trimEnd('/')
+
+    override suspend fun deleteUserCertificate(
+        accessToken: String,
+        certId: String?,
+    ): Result<Boolean> = safeSuspend {
+        val response = client.post("$baseUrl/rest/v1/rpc/delete_user_certificate") {
+            header("apikey", config.publishableKey)
+            header("Authorization", "Bearer $accessToken")
+            contentType(ContentType.Application.Json)
+            setBody(DeleteCertificateRpcRequestDto(certId = certId))
+        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudo eliminar el certificado.",
+        )
+        response.body<DeleteCertificateRpcResponseDto>().deleted
+    }
+
+    override suspend fun deleteAllUserData(
+        accessToken: String,
+    ): Result<Unit> = safeSuspend {
+        val response = client.post("$baseUrl/rest/v1/rpc/delete_all_user_data") {
+            header("apikey", config.publishableKey)
+            header("Authorization", "Bearer $accessToken")
+            contentType(ContentType.Application.Json)
+            setBody(emptyMap<String, String>())
+        }
+        requireHttpSuccess(
+            isSuccess = response.status.isSuccess(),
+            statusCode = response.status.value,
+            fallbackMessage = "No se pudieron eliminar tus datos.",
+        )
+    }
+}
+
+private suspend inline fun <T> safeSuspend(block: () -> T): Result<T> =
+    runCatching { block() }.onFailure { error ->
+        if (error is CancellationException) throw error
+    }
