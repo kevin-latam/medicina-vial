@@ -1,6 +1,7 @@
 package lat.medicina.shared.domain.service
 
 import kotlinx.browser.localStorage
+import kotlinx.browser.sessionStorage
 import lat.medicina.shared.data.security.wipeLocalCryptoKeys
 
 private val SENSITIVE_PREFIXES = listOf(
@@ -24,5 +25,6 @@ actual suspend fun clearAllPlatformLocalData(userId: String?) {
         }
     }
     keysToRemove.forEach { key -> localStorage.removeItem(key) }
+    sessionStorage.removeItem("sb_pkce_code_verifier")
     wipeLocalCryptoKeys()
 }

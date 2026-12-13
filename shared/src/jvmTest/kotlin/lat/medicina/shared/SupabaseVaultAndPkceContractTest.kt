@@ -1,0 +1,145 @@
+package lat.medicina.shared
+
+import com.sun.net.httpserver.HttpServer
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import lat.medicina.shared.data.repository.SupabaseAuthRepository
+import lat.medicina.shared.data.repository.SupabaseCertificateRepository
+import lat.medicina.shared.domain.model.AuthConfig
+import lat.medicina.shared.domain.model.AuthResult
+
+class SupabaseVaultAndPkceContractTest {
+    @Test
+    fun oauthUrlIncludesPkceChallengeAndExchangesCodeOverBackchannel() = runTest {
+        val requests = CopyOnWriteArrayList<RecordedRequest>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val request = RecordedRequest(
+                path = exchange.requestURI.path,
+                query = exchange.requestURI.query.orEmpty(),
+                method = exchange.requestMethod,
+                apiKey = exchange.requestHeaders.getFirst("apikey"),
+                body = exchange.requestBody.bufferedReader().use { it.readText() },
+            )
+            requests.add(request)
+            val responseBody = """
+                {
+                  "access_token": "jwt-pkce-token",
+                  "refresh_token": "refresh-pkce-token",
+                  "user": { "id": "user-pkce-1", "email": "pkce@medicina.lat" }
+                }
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, responseBody.size.toLong())
+            exchange.responseBody.use { it.write(responseBody) }
+        }
+        server.start()
+
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val authRepo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(supabaseUrl = baseUrl, publishableKey = "test-anon-key"),
+            )
+
+            val loginUrl = authRepo.getOAuthLoginUrl(
+                provider = "google",
+                redirectTo = "https://medicina.lat",
+                codeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            )
+            assertTrue(loginUrl.contains("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"))
+            assertTrue(loginUrl.contains("code_challenge_method=s256"))
+
+            val result = authRepo.exchangePkceCode(
+                authCode = "auth-code-123",
+                codeVerifier = "verifier-xyz-456",
+            )
+            assertTrue(result is AuthResult.Success)
+            assertEquals("jwt-pkce-token", result.session.accessToken)
+            assertEquals("user-pkce-1", result.session.user?.id)
+
+            assertEquals(1, requests.size)
+            assertEquals("/auth/v1/token", requests[0].path)
+            assertEquals("grant_type=pkce", requests[0].query)
+            assertEquals("POST", requests[0].method)
+            assertEquals("test-anon-key", requests[0].apiKey)
+            assertTrue(requests[0].body.contains(""""auth_code":"auth-code-123""""))
+            assertTrue(requests[0].body.contains(""""code_verifier":"verifier-xyz-456""""))
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun homeExamDeliveryQueriesDecryptedViewInsteadOfRawTable() = runTest {
+        val paths = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            paths.add(exchange.requestURI.path)
+            val body = """
+                [
+                  {
+                    "delivery_id": "del-1",
+                    "cert_id": "cert-1",
+                    "holder_full_name": "PÉREZ, MARÍA",
+                    "holder_cedula": "V 20.123.456",
+                    "city": "Caracas",
+                    "address": "Av. Principal 10",
+                    "whatsapp_number": "+584125551234",
+                    "fee_usd": 15,
+                    "fee_ves": 900.0,
+                    "paid": true,
+                    "status": "SCHEDULED_PENDING"
+                  }
+                ]
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseCertificateRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val delivery = repo.findHomeExamDelivery("token", "cert-1").getOrThrow()
+            assertNotNull(delivery)
+            assertEquals("PÉREZ, MARÍA", delivery.holderFullName)
+            assertEquals("Av. Principal 10", delivery.address)
+            assertEquals(listOf("/rest/v1/user_home_exam_deliveries_view"), paths)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    private data class RecordedRequest(
+        val path: String,
+        val query: String,
+        val method: String,
+        val apiKey: String?,
+        val body: String,
+    )
+}

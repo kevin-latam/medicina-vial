@@ -7,20 +7,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.AuthProvider
 import lat.medicina.shared.domain.model.AuthResult
 import lat.medicina.shared.domain.model.AuthSession
-import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
 import lat.medicina.shared.domain.repository.AuthRepository
+import lat.medicina.shared.domain.service.PkceCallback
 import lat.medicina.shared.domain.service.addAuthCallbackListener
+import lat.medicina.shared.domain.service.addPkceCallbackListener
 import lat.medicina.shared.domain.service.clearAuthAccessToken
+import lat.medicina.shared.domain.service.createPkceChallenge
 import lat.medicina.shared.domain.service.getBrowserOrigin
 import lat.medicina.shared.domain.service.launchAuthRedirect
-import lat.medicina.shared.domain.service.readAuthCallbackAccessToken
-import lat.medicina.shared.domain.service.saveAuthAccessToken
 import lat.medicina.shared.domain.service.loadAccountStore
+import lat.medicina.shared.domain.service.readAuthCallbackAccessToken
+import lat.medicina.shared.domain.service.readAuthCallbackPkceCode
 import lat.medicina.shared.domain.service.saveAccountSession
+import lat.medicina.shared.domain.service.saveAuthAccessToken
 import lat.medicina.shared.domain.service.switchActiveAccount
 import lat.medicina.shared.domain.service.signOutActiveAccount as removeActiveAccount
 
@@ -34,7 +38,6 @@ sealed interface AuthUiState {
 class AuthViewModel(
     private val repository: AuthRepository,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.SignedOut)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
@@ -42,42 +45,56 @@ class AuthViewModel(
     val accountStore: StateFlow<AccountStoreState> = _accountStore.asStateFlow()
 
     private val removeCallbackListener: () -> Unit
+    private val removePkceListener: () -> Unit
 
     init {
-        removeCallbackListener = addAuthCallbackListener(::completeOAuthCallback)
-        val callbackToken = readAuthCallbackAccessToken()
-        if (!callbackToken.isNullOrBlank()) {
-            completeOAuthCallback(callbackToken)
-        } else {
-            val activeAccount = _accountStore.value.accounts.find {
-                it.userId == _accountStore.value.activeUserId
+        removeCallbackListener = addAuthCallbackListener { token ->
+            completeCallbackAuth { repository.getUser(token) }
+        }
+        removePkceListener = addPkceCallbackListener { cb ->
+            completeCallbackAuth { repository.exchangePkceCode(cb.authCode, cb.codeVerifier) }
+        }
+        val pkceCallback = readAuthCallbackPkceCode()
+        val callbackToken = if (pkceCallback == null) readAuthCallbackAccessToken() else null
+        when {
+            pkceCallback != null -> completeCallbackAuth {
+                repository.exchangePkceCode(pkceCallback.authCode, pkceCallback.codeVerifier)
             }
-            if (activeAccount != null) {
-                viewModelScope.launch {
-                    _uiState.update { AuthUiState.Loading }
-                    when (val result = repository.getUser(activeAccount.accessToken)) {
-                        is AuthResult.Success -> persistSignedInSession(result.session)
-                        is AuthResult.Failure -> {
-                            signOutActiveAccount()
-                            _uiState.update { AuthUiState.SignedOut }
+            !callbackToken.isNullOrBlank() -> completeCallbackAuth {
+                repository.getUser(callbackToken)
+            }
+            else -> {
+                val activeAccount = _accountStore.value.accounts.find {
+                    it.userId == _accountStore.value.activeUserId
+                }
+                if (activeAccount != null) {
+                    viewModelScope.launch {
+                        _uiState.update { AuthUiState.Loading }
+                        when (val result = repository.getUser(activeAccount.accessToken)) {
+                            is AuthResult.Success -> persistSignedInSession(result.session)
+                            is AuthResult.Failure -> {
+                                signOutActiveAccount()
+                                _uiState.update { AuthUiState.SignedOut }
+                            }
                         }
                     }
+                } else if (!repository.isConfigured()) {
+                    _uiState.update { AuthUiState.Error("Supabase no está configurado") }
                 }
-            } else if (!repository.isConfigured()) {
-                _uiState.update { AuthUiState.Error("Supabase no está configurado") }
             }
         }
     }
 
     override fun onCleared() {
         removeCallbackListener()
+        removePkceListener()
         super.onCleared()
     }
 
-    private fun completeOAuthCallback(token: String) {
+    private fun completeCallbackAuth(fetchSession: suspend () -> AuthResult) {
         viewModelScope.launch {
             _uiState.update { AuthUiState.Loading }
-            when (val result = repository.getUser(token)) {
+            when (val result = fetchSession()) {
                 is AuthResult.Success -> persistSignedInSession(result.session)
                 is AuthResult.Failure -> {
                     clearAuthAccessToken()
@@ -108,7 +125,16 @@ class AuthViewModel(
     }
 
     fun launchOAuth(provider: AuthProvider) {
-        launchAuthRedirect(repository.getOAuthLoginUrl(provider.value, getBrowserOrigin()))
+        viewModelScope.launch {
+            val pkce = createPkceChallenge()
+            launchAuthRedirect(
+                repository.getOAuthLoginUrl(
+                    provider = provider.value,
+                    redirectTo = getBrowserOrigin(),
+                    codeChallenge = pkce?.codeChallenge,
+                ),
+            )
+        }
     }
 
     fun switchAccount(userId: String) {
@@ -148,7 +174,7 @@ class AuthViewModel(
         val email = session.user?.email.orEmpty()
         if (userId.isNotBlank() && email.isNotBlank()) {
             val nextStore = saveAccountSession(
-                SavedAccount(userId = userId, email = email, accessToken = session.accessToken)
+                SavedAccount(userId = userId, email = email, accessToken = session.accessToken),
             )
             _accountStore.update { nextStore }
         }
