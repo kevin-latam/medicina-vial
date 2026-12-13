@@ -5,6 +5,7 @@ package lat.medicina.shared.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -219,72 +220,6 @@ class CertificateViewModel(
     }
 
     /**
-     * Folds one [event] into the questionnaire state.
-     *
-     * Kept separate from [onTriageEvent] so each answer is a single line: the reducer stays readable
-     * as the questionnaire grows, and the save that follows it is written once rather than after
-     * every branch.
-     */
-    private fun CertificateUiState.applyTriageEvent(event: TriageFormEvent): CertificateUiState =
-        when (event) {
-            is TriageFormEvent.FullNameChanged,
-            is TriageFormEvent.CedulaPrefixSelected,
-            is TriageFormEvent.CedulaDigitsChanged,
-            is TriageFormEvent.BirthMonthSelected,
-            is TriageFormEvent.BirthYearSelected,
-            -> applyIdentityEvent(event)
-
-            else -> applyLaterStepEvent(event)
-        }
-
-    /** Answers from the identity step, which are the only ones that carry a validation error. */
-    private fun CertificateUiState.applyIdentityEvent(event: TriageFormEvent): CertificateUiState =
-        when (event) {
-            is TriageFormEvent.FullNameChanged -> copy(
-                fullNameInput = event.value,
-                fullNameError = null,
-            )
-            is TriageFormEvent.CedulaPrefixSelected -> copy(
-                cedulaPrefix = event.prefix,
-                cedulaError = null,
-            )
-            is TriageFormEvent.CedulaDigitsChanged -> copy(
-                cedulaDigitsInput = event.value,
-                cedulaError = null,
-            )
-            is TriageFormEvent.BirthMonthSelected -> copy(birthMonth = event.month)
-            is TriageFormEvent.BirthYearSelected -> copy(birthYear = event.year)
-            else -> this
-        }
-
-    /**
-     * Answers from the medical, grade, exam and payment steps.
-     *
-     * These are all free selections with no validation error to clear, so they share one branch
-     * per event and differ only in the field they write.
-     */
-    private fun CertificateUiState.applyLaterStepEvent(event: TriageFormEvent): CertificateUiState =
-        when (event) {
-            is TriageFormEvent.SexSelected -> copy(selectedSex = event.sex)
-            is TriageFormEvent.BloodTypeSelected -> copy(bloodType = event.bloodType)
-            is TriageFormEvent.UsesGlassesSelected -> copy(usesGlasses = event.usesGlasses)
-            is TriageFormEvent.GradeSelected -> copy(certificateGrade = event.grade)
-            is TriageFormEvent.ColorVisionReadingChanged -> copy(
-                colorVisionReadings = colorVisionReadings + (event.plateId to event.reading),
-            )
-            is TriageFormEvent.AcuityReadingChanged -> copy(
-                acuityReadings = acuityReadings + (event.lineId to event.reading),
-            )
-            is TriageFormEvent.AstigmatismAnswerSelected -> copy(astigmatismAnswer = event.answer)
-            is TriageFormEvent.PaymentReferenceChanged -> copy(
-                paymentReference = event.value,
-                paymentReferenceError = null,
-            )
-            is TriageFormEvent.PaymentMethodSelected -> copy(paymentMethod = event.method)
-            else -> this
-        }
-
-    /**
      * Persists the answers collected so far, without blocking the event handler.
      *
      * The previous save is cancelled first so a burst of keystrokes collapses into the single
@@ -311,11 +246,10 @@ class CertificateViewModel(
         }
     }
 
-    /** Drops the stored draft once the answers are safely part of a submitted request. */
-    private fun discardDraft() {
-        val userId = draftUserId ?: return
-        draftJob?.cancel()
-        viewModelScope.launch { triageDraftRepository.clear(userId) }
+    /** Drops the stored draft after a successful payment. */
+    private suspend fun discardDraft(userId: String) {
+        if (draftUserId == userId) draftJob?.cancelAndJoin()
+        triageDraftRepository.clear(userId)
     }
 
     /** Advances to the next step of the questionnaire, validating the current one first. */
@@ -571,35 +505,39 @@ class CertificateViewModel(
         _uiState.value = CertificateUiState()
     }
 
-    fun onDeleteUserCertificate(userId: String?, accessToken: String?) {
+    fun onDeleteUserCertificate(userId: String?, accessToken: String?, certId: String) {
         if (userId.isNullOrBlank() || accessToken.isNullOrBlank()) {
             _effects.tryEmit(CertificateEffect.ShowSnackbar(SIGN_IN_REQUIRED_MESSAGE))
             return
         }
-        val targetCertId = _uiState.value.activeCertId
-        val wasInList = _uiState.value.step is CertificateStep.CertificateList
-        paymentJob?.cancel()
+        if (_uiState.value.isDeletingData) return
+        _uiState.update { it.copy(isDeletingData = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isDeletingData = true) }
             deleteUserDataUseCase.deleteCertificate(
                 userId = userId,
                 accessToken = accessToken,
-                certId = targetCertId,
+                certId = certId,
             ).fold(
                 onSuccess = { deleted ->
-                    _uiState.update { it.copy(isDeletingData = false, activeCertId = null) }
+                    _uiState.update { state ->
+                        val list = state.step as? CertificateStep.CertificateList
+                        state.copy(
+                            isDeletingData = false,
+                            activeCertId = if (deleted && state.activeCertId == certId) null else state.activeCertId,
+                            step = if (deleted && list != null) {
+                                CertificateStep.CertificateList(list.certificates.filterNot { it.certId == certId })
+                            } else {
+                                state.step
+                            },
+                        )
+                    }
                     if (deleted) {
                         _effects.tryEmit(
                             CertificateEffect.ShowSnackbar("Certificado eliminado correctamente"),
                         )
-                        if (wasInList) {
-                            onOpenCertificateList(userId = userId, accessToken = accessToken)
-                        } else {
-                            onLoadEntitlement(userId = userId, accessToken = accessToken)
-                        }
                     } else {
                         _effects.tryEmit(
-                            CertificateEffect.ShowSnackbar("No tienes certificados activos para eliminar"),
+                            CertificateEffect.ShowSnackbar("No se encontró el certificado seleccionado"),
                         )
                     }
                 },
@@ -675,7 +613,6 @@ class CertificateViewModel(
             }
             is ReserveCertificateResult.Reserved -> {
                 val reservation = reserveResult.reservation
-                discardDraft()
                 _uiState.update { it.copy(activeCertId = reservation.certId) }
                 awaitPaymentOrRelease(
                     userId = userId,
@@ -703,6 +640,7 @@ class CertificateViewModel(
         )
         paymentResult.fold(
             onSuccess = { entitlement ->
+                discardDraft(userId)
                 _uiState.update {
                     it.copy(
                         step = entitlement.toCertificateStep(isOfflineCache = false),

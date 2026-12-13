@@ -32,11 +32,12 @@ import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.ServicePricing
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.repository.CertificateRepository
+import lat.medicina.shared.domain.repository.UserDataErasureRepository
 
 class SupabaseCertificateRepository(
     private val client: HttpClient,
     private val config: AuthConfig,
-) : CertificateRepository {
+) : CertificateRepository, UserDataErasureRepository by SupabaseUserDataErasureRepository(client, config) {
 
     private val baseUrl: String
         get() = config.supabaseUrl.trimEnd('/')
@@ -209,6 +210,14 @@ class SupabaseCertificateRepository(
         )
         response.body<HomeExamDeliveryDto>().toDomain()
     }
+}
+
+private class SupabaseUserDataErasureRepository(
+    private val client: HttpClient,
+    private val config: AuthConfig,
+) : UserDataErasureRepository {
+    private val baseUrl: String
+        get() = config.supabaseUrl.trimEnd('/')
 
     override suspend fun deleteUserCertificate(
         accessToken: String,
@@ -243,9 +252,9 @@ class SupabaseCertificateRepository(
             fallbackMessage = "No se pudieron eliminar tus datos.",
         )
     }
-
-    private suspend inline fun <T> safeSuspend(block: () -> T): Result<T> =
-        runCatching { block() }.onFailure { error ->
-            if (error is CancellationException) throw error
-        }
 }
+
+private suspend inline fun <T> safeSuspend(block: () -> T): Result<T> =
+    runCatching { block() }.onFailure { error ->
+        if (error is CancellationException) throw error
+    }

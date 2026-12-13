@@ -402,10 +402,17 @@ class CertificateDomainTest {
 
     @Test
     fun mockRepositoryDeleteCertificateAndDeleteAllWipePii() = runTest {
-        val clock = MutableDateTimeProvider(CalendarDate(2026, 12, 9), BASE_EPOCH_MS)
+        val clock = MutableFakeDateTimeProvider(
+            currentDate = CalendarDate(2026, 12, 9),
+            currentEpochMs = BASE_EPOCH_MS,
+        )
         val repo = MockCertificateRepository(dateTimeProvider = clock, simulatedPaymentDelayMs = 0L)
+        val request = TriageRequest(
+            dateOfBirth = CalendarDate(1994, 5, 18),
+            sex = BiologicalSex.FEMALE,
+        )
 
-        val res = repo.reserve("tok-wipe", validRequest(), "idem-wipe-1").getOrThrow()
+        val res = repo.reserve("tok-wipe", request, "idem-wipe-1").getOrThrow()
         val entitlement = repo.awaitPaymentConfirmation("tok-wipe", res.certId, res.paymentIntentId).getOrThrow()
         assertTrue(repo.verifyPassToken(requireNotNull(entitlement.passToken)).getOrThrow().valid)
 

@@ -13,11 +13,11 @@ class DeleteUserDataUseCase(
     suspend fun deleteCertificate(
         userId: String,
         accessToken: String,
-        certId: String? = null,
+        certId: String,
     ): Result<Boolean> =
         repository.deleteUserCertificate(accessToken = accessToken, certId = certId)
             .onSuccess { deleted ->
-                if (deleted) {
+                if (deleted && cache.getCached(userId)?.certId == certId) {
                     cache.clear(userId)
                 }
             }

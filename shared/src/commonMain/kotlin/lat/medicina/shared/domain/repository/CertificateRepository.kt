@@ -7,7 +7,7 @@ import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.ServicePricing
 import lat.medicina.shared.domain.model.TriageRequest
 
-interface CertificateRepository {
+interface CertificateRepository : UserDataErasureRepository {
     suspend fun findActiveForCurrentUser(accessToken: String): Result<CertificateEntitlement?>
     suspend fun findAllForCurrentUser(accessToken: String): Result<List<CertificateEntitlement>> =
         findActiveForCurrentUser(accessToken).map { listOfNotNull(it) }
@@ -45,7 +45,9 @@ interface CertificateRepository {
         address: String,
         whatsappNumber: String,
     ): Result<HomeExamDelivery> = Result.failure(UnsupportedOperationException("Not implemented"))
+}
 
+interface UserDataErasureRepository {
     suspend fun deleteUserCertificate(
         accessToken: String,
         certId: String? = null,

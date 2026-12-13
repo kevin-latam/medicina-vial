@@ -40,6 +40,7 @@ data class CertificateFlowActions(
     val onTriageBack: () -> Unit = {},
     val onHomeExamEvent: (HomeExamEvent) -> Unit = {},
     val onSelectCertificate: (CertificateEntitlement) -> Unit = {},
+    val onDeleteCertificate: (String) -> Unit = {},
     val onNewCertificate: () -> Unit = {},
     val onSubmitTriage: () -> Unit = {},
     val onCancelPayment: () -> Unit,
@@ -88,6 +89,8 @@ fun CertificateFlowScreen(
         is CertificateStep.CertificateList -> CertificateListScreen(
             certificates = step.certificates,
             onSelectCertificate = actions.onSelectCertificate,
+            onDeleteCertificate = actions.onDeleteCertificate,
+            isDeletingData = uiState.isDeletingData,
             onNewCertificate = actions.onNewCertificate,
             onBackHome = actions.onBackHome,
             modifier = modifier,

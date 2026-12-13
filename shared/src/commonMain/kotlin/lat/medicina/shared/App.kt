@@ -100,11 +100,6 @@ private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
     "© 2026 CONTIGO INGENIERÍA DIGITAL 0110 C.A. · Entorno DEMO (sin validez oficial)"
 
-private enum class PendingDeleteAction {
-    CERTIFICATE,
-    ALL_DATA,
-}
-
 @Suppress("FunctionNaming")
 @Composable
 fun App(modifier: Modifier = Modifier) {
@@ -138,7 +133,7 @@ private fun AppContent(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showAuth by remember { mutableStateOf(false) }
-    var pendingDeleteAction by remember { mutableStateOf<PendingDeleteAction?>(null) }
+    var showDeleteAllConfirmation by remember { mutableStateOf(false) }
 
     val activeUserId = accountStore.activeUserId
         ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
@@ -229,13 +224,9 @@ private fun AppContent(
                                     authViewModel.signOutActiveAccount()
                                     navController.popBackStack<AppDestination.Home>(inclusive = false)
                                 },
-                                onDeleteCertificate = {
-                                    scope.launch { drawerState.close() }
-                                    pendingDeleteAction = PendingDeleteAction.CERTIFICATE
-                                },
                                 onDeleteAllData = {
                                     scope.launch { drawerState.close() }
-                                    pendingDeleteAction = PendingDeleteAction.ALL_DATA
+                                    showDeleteAllConfirmation = true
                                 },
                             ),
                         )
@@ -289,6 +280,13 @@ private fun AppContent(
                                         onSelectCertificate = { cert ->
                                             certificateViewModel.onSelectCertificate(cert, token)
                                         },
+                                        onDeleteCertificate = { certId ->
+                                            certificateViewModel.onDeleteUserCertificate(
+                                                userId = activeUserId,
+                                                accessToken = token,
+                                                certId = certId,
+                                            )
+                                        },
                                         onNewCertificate = { certificateViewModel.onStartNewCertificate(activeUserId) },
                                         onSubmitTriage = {
                                             certificateViewModel.onSubmitTriage(
@@ -325,32 +323,23 @@ private fun AppContent(
                                     onClose = { showAuth = false },
                                 )
                             }
-                            pendingDeleteAction?.let { action ->
+                            if (showDeleteAllConfirmation) {
                                 val currentToken = authViewModel.activeAccessToken()
                                 DeleteConfirmationDialog(
-                                    action = action,
                                     onConfirm = {
-                                        pendingDeleteAction = null
-                                        when (action) {
-                                            PendingDeleteAction.CERTIFICATE ->
-                                                certificateViewModel.onDeleteUserCertificate(
-                                                    userId = activeUserId,
-                                                    accessToken = currentToken,
+                                        showDeleteAllConfirmation = false
+                                        certificateViewModel.onDeleteAllUserData(
+                                            userId = activeUserId,
+                                            accessToken = currentToken,
+                                            onComplete = {
+                                                authViewModel.signOutActiveAccount()
+                                                navController.popBackStack<AppDestination.Home>(
+                                                    inclusive = false,
                                                 )
-                                            PendingDeleteAction.ALL_DATA ->
-                                                certificateViewModel.onDeleteAllUserData(
-                                                    userId = activeUserId,
-                                                    accessToken = currentToken,
-                                                    onComplete = {
-                                                        authViewModel.signOutActiveAccount()
-                                                        navController.popBackStack<AppDestination.Home>(
-                                                            inclusive = false,
-                                                        )
-                                                    },
-                                                )
-                                        }
+                                            },
+                                        )
                                     },
-                                    onDismiss = { pendingDeleteAction = null },
+                                    onDismiss = { showDeleteAllConfirmation = false },
                                 )
                             }
                         }
@@ -436,11 +425,9 @@ private fun DemoModeBadge(isCompact: Boolean) {
 @Suppress("FunctionNaming")
 @Composable
 private fun DeleteConfirmationDialog(
-    action: PendingDeleteAction,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val isAllData = action == PendingDeleteAction.ALL_DATA
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = HeroCream,
@@ -448,21 +435,15 @@ private fun DeleteConfirmationDialog(
         textContentColor = HeroInk,
         title = {
             Text(
-                text = if (isAllData) "¿Eliminar todos tus datos?" else "¿Eliminar tu certificado?",
+                text = "¿Eliminar todos tus datos?",
                 fontWeight = FontWeight.Bold,
             )
         },
         text = {
             Text(
-                text = if (isAllData) {
-                    "Se eliminarán todos tus certificados, evaluaciones médicas, envíos a " +
-                        "domicilio, borradores cifrados y credenciales locales en este navegador. " +
-                        "Esta acción no se puede deshacer."
-                } else {
-                    "Se invalidará y eliminará tu certificado activo junto con su evaluación " +
-                        "médica asociada en el servidor y en la caché local. Esta acción no se " +
-                        "puede deshacer."
-                },
+                text = "Se eliminarán todos tus certificados, evaluaciones médicas, envíos a " +
+                    "domicilio, borradores cifrados y credenciales locales en este navegador. " +
+                    "Esta acción no se puede deshacer.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
@@ -475,7 +456,7 @@ private fun DeleteConfirmationDialog(
                 ),
             ) {
                 Text(
-                    text = if (isAllData) "Sí, eliminar todo" else "Sí, eliminar certificado",
+                    text = "Sí, eliminar todo",
                     fontWeight = FontWeight.Bold,
                 )
             }

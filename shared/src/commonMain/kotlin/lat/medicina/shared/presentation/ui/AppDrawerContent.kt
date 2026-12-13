@@ -48,7 +48,6 @@ data class AppDrawerActions(
     val onOpenSignIn: () -> Unit,
     val onSwitchAccount: (String) -> Unit,
     val onSignOut: () -> Unit,
-    val onDeleteCertificate: () -> Unit = {},
     val onDeleteAllData: () -> Unit = {},
 )
 
@@ -97,7 +96,6 @@ fun AppDrawerSheet(
                 HorizontalDivider(color = HeroInk.copy(alpha = 0.2f))
                 DrawerPrivacySection(
                     isDeletingData = isDeletingData,
-                    onDeleteCertificate = actions.onDeleteCertificate,
                     onDeleteAllData = actions.onDeleteAllData,
                 )
             }
@@ -294,7 +292,6 @@ private fun DrawerNavigationItems(
 @Composable
 private fun DrawerPrivacySection(
     isDeletingData: Boolean,
-    onDeleteCertificate: () -> Unit,
     onDeleteAllData: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,20 +300,6 @@ private fun DrawerPrivacySection(
             style = MaterialTheme.typography.labelSmall,
             color = InkMuted,
         )
-        OutlinedButton(
-            onClick = onDeleteCertificate,
-            enabled = !isDeletingData,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, HeroInk.copy(alpha = 0.65f)),
-        ) {
-            Text(
-                text = "Eliminar mi certificado",
-                color = HeroInk,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
         OutlinedButton(
             onClick = onDeleteAllData,
             enabled = !isDeletingData,

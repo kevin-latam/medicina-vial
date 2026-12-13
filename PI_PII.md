@@ -101,7 +101,7 @@ flowchart TB
    - Once a physical certificate is claimed (`PHYSICAL_CLAIMED`) or expired, purge raw `triage_submissions` and `home_exam_deliveries` on a fixed retention schedule (e.g., 30–90 days) via a scheduled job.
    - Never log `holder_full_name`, `holder_cedula`, `whatsapp_number`, or `answers_json` in application logs or audit tables.
 4. **Right to Erasure (Implemented Today):**
-   - Users can delete an individual certificate (**"Eliminar mi certificado"**) or wipe all records (**"Eliminar todos mis datos"**) directly from the navigation drawer.
+   - Users can delete an individual certificate using its delete icon in the certificate list, or wipe all records (**"Eliminar todos mis datos"**) from the navigation drawer.
    - Server RPCs delete `triage_submissions`, `home_exam_deliveries`, and `certificate_idempotency_keys`, scrub `buyer_user_id` & `payment_intent_id` from `certificate_audit_log`, return unpaid `RESERVED` inventory to `AVAILABLE`, and mark issued certificates `VOID` while blanking all PII.
    - Client wiper clears `localStorage` and deletes the IndexedDB `medicina_crypto_v1` key (cryptographic erasure).
 5. **Production Auth Hardening:**

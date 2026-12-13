@@ -98,3 +98,18 @@ fun DropdownChevronIcon(
         drawLine(tint, Offset(midX, botY), Offset(size.width * 0.85f, topY), stroke, StrokeCap.Round)
     }
 }
+
+@Suppress("FunctionNaming", "MagicNumber")
+@Composable
+internal fun DeleteIcon(tint: Color) {
+    Canvas(modifier = Modifier.size(DEFAULT_ICON_SIZE_DP.dp)) {
+        val stroke = 2.dp.toPx()
+        val w = size.width
+        val h = size.height
+        drawLine(tint, Offset(w * 0.2f, h * 0.25f), Offset(w * 0.8f, h * 0.25f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.4f, h * 0.13f), Offset(w * 0.6f, h * 0.13f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.3f, h * 0.3f), Offset(w * 0.35f, h * 0.85f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.7f, h * 0.3f), Offset(w * 0.65f, h * 0.85f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.35f, h * 0.85f), Offset(w * 0.65f, h * 0.85f), stroke, StrokeCap.Round)
+    }
+}

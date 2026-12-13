@@ -19,6 +19,7 @@ import lat.medicina.shared.domain.model.CertificateGrade
 import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
+import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.DeleteUserDataUseCase
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
@@ -143,6 +144,7 @@ class CertificateViewModelTest {
 
             vm.fillIdentity(name = "García Pérez, Juan Carlos")
             val firstLine = DEFAULT_ACUITY_LINES.first()
+            vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged("plate_1", "12"))
             vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(firstLine.id, firstLine.answer))
             vm.onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(AstigmatismAnswer.DISTORTED))
             advanceUntilIdle()
@@ -161,6 +163,8 @@ class CertificateViewModelTest {
 
             assertEquals(CertificateStep.Triage(TriageStep.IDENTITY), resumed.uiState.value.step)
             assertEquals("García Pérez, Juan Carlos", resumed.uiState.value.fullNameInput)
+            assertEquals("12", resumed.uiState.value.colorVisionReadings["plate_1"])
+            assertEquals(firstLine.answer, resumed.uiState.value.acuityReadings[firstLine.id])
             assertEquals(AstigmatismAnswer.DISTORTED, resumed.uiState.value.astigmatismAnswer)
         }
 
@@ -190,6 +194,54 @@ class CertificateViewModelTest {
 
         assertTrue(vm.uiState.value.step is CertificateStep.ActiveTemporary)
         assertNull(drafts.load("user-1"))
+    }
+
+    @Test
+    fun newCertificateStartsWithFreshVisionTestsAfterCompletedExam() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = 0L)
+        val vm = buildViewModel(repo = repo, drafts = drafts)
+        vm.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+        vm.advanceToPayment()
+        advanceUntilIdle()
+        vm.onTriageNext("user-1", "tok-1")
+        advanceUntilIdle()
+        val completedId = requireNotNull(vm.uiState.value.activeCertId)
+        assertNotNull(repo.inspectTriageRequestForTest(completedId))
+
+        vm.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.colorVisionReadings.isEmpty())
+        assertTrue(vm.uiState.value.acuityReadings.isEmpty())
+        assertNull(vm.uiState.value.astigmatismAnswer)
+        assertNotNull(repo.inspectTriageRequestForTest(completedId))
+        assertNull(drafts.load("user-1"))
+    }
+
+    @Test
+    fun canceledPaymentKeepsUnfinishedVisionTestsForResume() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(drafts = drafts)
+        vm.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+        vm.advanceToPayment()
+        advanceUntilIdle()
+        vm.onTriageNext("user-1", "tok-1")
+        advanceTimeBy(ONE_SECOND_MS)
+        vm.onCancelPayment("tok-1")
+        advanceUntilIdle()
+
+        val resumed = buildViewModel(drafts = drafts)
+        resumed.onStartNewCertificate("user-1")
+        advanceUntilIdle()
+        assertEquals("12", resumed.uiState.value.colorVisionReadings["plate_1"])
+        assertEquals(
+            DEFAULT_ACUITY_LINES.first().answer,
+            resumed.uiState.value.acuityReadings[DEFAULT_ACUITY_LINES.first().id],
+        )
+        assertEquals(AstigmatismAnswer.SHARP, resumed.uiState.value.astigmatismAnswer)
     }
 
     @Test
@@ -378,7 +430,7 @@ class CertificateViewModelTest {
         val drafts = InMemoryTriageDraftRepository()
         val vm = buildViewModel(repo = repo, cache = cache, drafts = drafts)
 
-        vm.walkThroughTriageToPayment()
+        vm.advanceToPayment(userId = "user-del-1", accessToken = "token-del-1")
         vm.onSubmitTriage(userId = "user-del-1", accessToken = "token-del-1")
         advanceUntilIdle()
 
@@ -386,12 +438,51 @@ class CertificateViewModelTest {
         assertNotNull(activeCertId)
         assertNotNull(cache.getCached("user-del-1"))
 
-        vm.onDeleteUserCertificate(userId = "user-del-1", accessToken = "token-del-1")
+        vm.onOpenCertificateList(userId = "user-del-1", accessToken = "token-del-1")
+        advanceUntilIdle()
+        vm.onDeleteUserCertificate(userId = "user-del-1", accessToken = "token-del-1", certId = activeCertId)
         advanceUntilIdle()
 
         assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(activeCertId))
         assertNull(repo.inspectTriageRequestForTest(activeCertId))
         assertNull(cache.getCached("user-del-1"))
+        assertTrue((vm.uiState.value.step as CertificateStep.CertificateList).certificates.isEmpty())
+    }
+
+    @Test
+    fun deletingSelectedCertificatePreservesOtherCertificatesAndTheirCache() = runTest(testDispatcher) {
+        val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = 0L)
+        val cache = InMemoryCertificateCache()
+        val vm = buildViewModel(repo = repo, cache = cache)
+        val request = TriageRequest(CalendarDate(1990, 3, 15), BiologicalSex.MALE)
+        val first = repo.reserve("token", request, "first").getOrThrow()
+        val firstCertificate = repo.awaitPaymentConfirmation("token", first.certId, first.paymentIntentId).getOrThrow()
+        val second = repo.reserve("token", request, "second").getOrThrow()
+        repo.awaitPaymentConfirmation("token", second.certId, second.paymentIntentId).getOrThrow()
+
+        vm.onSelectCertificate(firstCertificate, "token")
+        vm.onOpenCertificateList("user", "token")
+        advanceUntilIdle()
+        cache.save("user", firstCertificate)
+
+        vm.onDeleteUserCertificate("user", "token", "missing")
+        advanceUntilIdle()
+        assertEquals(2, (vm.uiState.value.step as CertificateStep.CertificateList).certificates.size)
+        assertEquals(first.certId, vm.uiState.value.activeCertId)
+        assertEquals(first.certId, cache.getCached("user")?.certId)
+
+        vm.onDeleteUserCertificate("user", "token", second.certId)
+        advanceUntilIdle()
+
+        assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(second.certId))
+        assertEquals(CertificateStatus.ACTIVE_TEMP, repo.inspectStatusForTest(first.certId))
+        assertEquals(listOf(first.certId), repo.findAllForCurrentUser("token").getOrThrow().map { it.certId })
+        assertEquals(
+            listOf(first.certId),
+            (vm.uiState.value.step as CertificateStep.CertificateList).certificates.map { it.certId },
+        )
+        assertEquals(first.certId, vm.uiState.value.activeCertId)
+        assertEquals(first.certId, cache.getCached("user")?.certId)
     }
 
     @Test
@@ -401,7 +492,7 @@ class CertificateViewModelTest {
         val drafts = InMemoryTriageDraftRepository()
         val vm = buildViewModel(repo = repo, cache = cache, drafts = drafts)
 
-        vm.walkThroughTriageToPayment()
+        vm.advanceToPayment(userId = "user-del-2", accessToken = "token-del-2")
         vm.onSubmitTriage(userId = "user-del-2", accessToken = "token-del-2")
         advanceUntilIdle()
         val firstCertId = requireNotNull(vm.uiState.value.activeCertId)

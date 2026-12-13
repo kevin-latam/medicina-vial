@@ -7,6 +7,8 @@ import kotlin.js.Promise
 
 internal const val ENCRYPTED_PAYLOAD_PREFIX = "enc:v1:"
 
+// Detekt counts the JavaScript literal as Kotlin lines but cannot see its parameter references.
+@Suppress("LongMethod", "UnusedParameter")
 private fun jsEncryptLocalValue(plaintext: String, aad: String): Promise<JsString> = js(
     """(async () => {
         try {
@@ -86,6 +88,7 @@ private fun jsEncryptLocalValue(plaintext: String, aad: String): Promise<JsStrin
     })()"""
 )
 
+@Suppress("LongMethod", "UnusedParameter")
 private fun jsDecryptLocalValue(payload: String, aad: String): Promise<JsString> = js(
     """(async () => {
         try {
