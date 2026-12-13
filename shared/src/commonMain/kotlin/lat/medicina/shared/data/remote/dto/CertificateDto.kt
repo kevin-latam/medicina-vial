@@ -53,6 +53,17 @@ data class ReleaseCertificateRpcRequestDto(
 )
 
 @Serializable
+data class DeleteCertificateRpcRequestDto(
+    @SerialName("p_cert_id") val certId: String? = null,
+)
+
+@Serializable
+data class DeleteCertificateRpcResponseDto(
+    @SerialName("deleted") val deleted: Boolean = false,
+    @SerialName("cert_id") val certId: String? = null,
+)
+
+@Serializable
 data class PaymentIntentCheckRequestDto(
     @SerialName("cert_id") val certId: String,
     @SerialName("payment_intent_id") val paymentIntentId: String,

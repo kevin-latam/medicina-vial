@@ -19,6 +19,7 @@ import lat.medicina.shared.domain.repository.TriageDraftRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.SystemDateTimeProvider
 import lat.medicina.shared.domain.usecase.ConsolidateHandoffsUseCase
+import lat.medicina.shared.domain.usecase.DeleteUserDataUseCase
 import lat.medicina.shared.domain.usecase.DetectContextDriftUseCase
 import lat.medicina.shared.domain.usecase.DetectOwnershipConflictsUseCase
 import lat.medicina.shared.domain.usecase.DiagnoseRootCauseUseCase
@@ -98,6 +99,7 @@ val appModule = module {
     factory { ReleaseCertificateUseCase(repository = get()) }
     factory { RequestHomeExamDeliveryUseCase(repository = get()) }
     factory { LoadCertificateUseCase(repository = get(), cache = get()) }
+    factory { DeleteUserDataUseCase(repository = get(), cache = get(), triageDraftRepository = get()) }
     factory { VerifyCertificatePassUseCase(repository = get()) }
     factory { RecordSessionCheckpointUseCase(repository = get()) }
     factory { DetectContextDriftUseCase() }

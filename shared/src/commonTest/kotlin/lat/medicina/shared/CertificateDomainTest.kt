@@ -391,4 +391,28 @@ class CertificateDomainTest {
         assertTrue(AstigmatismAnswer.DISTORTED.indicatesDistortion)
         assertTrue(AstigmatismAnswer.VERY_DISTORTED.indicatesDistortion)
     }
+
+    @Test
+    fun acuityLinesProvideNonTechnicalLabelsWithoutPixelJargon() {
+        DEFAULT_ACUITY_LINES.forEach { line ->
+            assertTrue(line.sizeLabelEs.isNotBlank())
+            assertFalse(line.sizeLabelEs.contains("px", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun mockRepositoryDeleteCertificateAndDeleteAllWipePii() = runTest {
+        val clock = MutableDateTimeProvider(CalendarDate(2026, 12, 9), BASE_EPOCH_MS)
+        val repo = MockCertificateRepository(dateTimeProvider = clock, simulatedPaymentDelayMs = 0L)
+
+        val res = repo.reserve("tok-wipe", validRequest(), "idem-wipe-1").getOrThrow()
+        val entitlement = repo.awaitPaymentConfirmation("tok-wipe", res.certId, res.paymentIntentId).getOrThrow()
+        assertTrue(repo.verifyPassToken(requireNotNull(entitlement.passToken)).getOrThrow().valid)
+
+        val deleted = repo.deleteUserCertificate("tok-wipe", res.certId).getOrThrow()
+        assertTrue(deleted)
+        assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(res.certId))
+        assertNull(repo.inspectTriageRequestForTest(res.certId))
+        assertFalse(repo.verifyPassToken(requireNotNull(entitlement.passToken)).getOrThrow().valid)
+    }
 }

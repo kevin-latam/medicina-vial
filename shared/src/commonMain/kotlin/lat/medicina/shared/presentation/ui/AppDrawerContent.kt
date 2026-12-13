@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +37,7 @@ import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.PaperVariant
+import lat.medicina.shared.presentation.ui.theme.StampRed
 
 private const val DRAWER_WIDTH_DP = 300
 private const val AVATAR_SIZE_DP = 40
@@ -45,6 +48,8 @@ data class AppDrawerActions(
     val onOpenSignIn: () -> Unit,
     val onSwitchAccount: (String) -> Unit,
     val onSignOut: () -> Unit,
+    val onDeleteCertificate: () -> Unit = {},
+    val onDeleteAllData: () -> Unit = {},
 )
 
 @Suppress("FunctionNaming")
@@ -54,6 +59,7 @@ fun AppDrawerSheet(
     isHomeSelected: Boolean,
     actions: AppDrawerActions,
     modifier: Modifier = Modifier,
+    isDeletingData: Boolean = false,
 ) {
     val activeAccount = accountStore.accounts.find { it.userId == accountStore.activeUserId }
     val otherAccounts = accountStore.accounts.filterNot { it.userId == accountStore.activeUserId }
@@ -66,6 +72,7 @@ fun AppDrawerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -86,6 +93,14 @@ fun AppDrawerSheet(
                 onGoHome = actions.onGoHome,
                 onOpenCertificate = actions.onOpenCertificate,
             )
+            if (activeAccount != null) {
+                HorizontalDivider(color = HeroInk.copy(alpha = 0.2f))
+                DrawerPrivacySection(
+                    isDeletingData = isDeletingData,
+                    onDeleteCertificate = actions.onDeleteCertificate,
+                    onDeleteAllData = actions.onDeleteAllData,
+                )
+            }
         }
     }
 }
@@ -270,6 +285,50 @@ private fun DrawerNavigationItems(
                 colors = itemColors,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun DrawerPrivacySection(
+    isDeletingData: Boolean,
+    onDeleteCertificate: () -> Unit,
+    onDeleteAllData: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Privacidad y datos",
+            style = MaterialTheme.typography.labelSmall,
+            color = InkMuted,
+        )
+        OutlinedButton(
+            onClick = onDeleteCertificate,
+            enabled = !isDeletingData,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, HeroInk.copy(alpha = 0.65f)),
+        ) {
+            Text(
+                text = "Eliminar mi certificado",
+                color = HeroInk,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        OutlinedButton(
+            onClick = onDeleteAllData,
+            enabled = !isDeletingData,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, StampRed),
+        ) {
+            Text(
+                text = "Eliminar todos mis datos",
+                color = StampRed,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
             )
         }
     }

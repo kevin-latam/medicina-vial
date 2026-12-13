@@ -20,6 +20,7 @@ import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.service.DateTimeProvider
+import lat.medicina.shared.domain.usecase.DeleteUserDataUseCase
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
 import lat.medicina.shared.domain.usecase.ReleaseCertificateUseCase
@@ -75,6 +76,7 @@ class CertificateViewModelTest {
         val validate = ValidateTriageRulesUseCase(listOf(MustHaveAgeRule), fixedClock)
         return CertificateViewModel(
             loadCertificateUseCase = LoadCertificateUseCase(repo, cache),
+            deleteUserDataUseCase = DeleteUserDataUseCase(repo, cache, drafts),
             submitTriageAndReserveUseCase = SubmitTriageAndReserveUseCase(validate, repo),
             processPaymentIntentUseCase = ProcessPaymentIntentUseCase(repo, cache),
             releaseCertificateUseCase = ReleaseCertificateUseCase(repo),
@@ -367,5 +369,61 @@ class CertificateViewModelTest {
         // Cancelling returns to the payment step so the holder can pay again, not to the start.
         assertEquals(CertificateStep.Triage(TriageStep.PAYMENT), vm.uiState.value.step)
         assertEquals(CertificateStatus.AVAILABLE, repo.inspectStatusForTest(lockedCertId))
+    }
+
+    @Test
+    fun deleteUserCertificateVoidsOwnedCertAndClearsLocalCache() = runTest(testDispatcher) {
+        val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = 0L)
+        val cache = InMemoryCertificateCache()
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(repo = repo, cache = cache, drafts = drafts)
+
+        vm.walkThroughTriageToPayment()
+        vm.onSubmitTriage(userId = "user-del-1", accessToken = "token-del-1")
+        advanceUntilIdle()
+
+        val activeCertId = vm.uiState.value.activeCertId
+        assertNotNull(activeCertId)
+        assertNotNull(cache.getCached("user-del-1"))
+
+        vm.onDeleteUserCertificate(userId = "user-del-1", accessToken = "token-del-1")
+        advanceUntilIdle()
+
+        assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(activeCertId))
+        assertNull(repo.inspectTriageRequestForTest(activeCertId))
+        assertNull(cache.getCached("user-del-1"))
+    }
+
+    @Test
+    fun deleteAllUserDataWipesCertificatesDraftsCacheAndInvokesCompletion() = runTest(testDispatcher) {
+        val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = 0L)
+        val cache = InMemoryCertificateCache()
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(repo = repo, cache = cache, drafts = drafts)
+
+        vm.walkThroughTriageToPayment()
+        vm.onSubmitTriage(userId = "user-del-2", accessToken = "token-del-2")
+        advanceUntilIdle()
+        val firstCertId = requireNotNull(vm.uiState.value.activeCertId)
+
+        // Start a second draft too so both certificate + draft exist.
+        vm.onStartNewCertificate(userId = "user-del-2")
+        vm.fillIdentity(name = "Persona Prueba", digits = "19876543")
+        advanceUntilIdle()
+        assertNotNull(drafts.load("user-del-2"))
+
+        var completed = false
+        vm.onDeleteAllUserData(
+            userId = "user-del-2",
+            accessToken = "token-del-2",
+            onComplete = { completed = true },
+        )
+        advanceUntilIdle()
+
+        assertTrue(completed)
+        assertEquals(CertificateStatus.VOID, repo.inspectStatusForTest(firstCertId))
+        assertNull(cache.getCached("user-del-2"))
+        assertNull(drafts.load("user-del-2"))
+        assertTrue(repo.findAllForCurrentUser("token-del-2").getOrThrow().isEmpty())
     }
 }

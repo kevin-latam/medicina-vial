@@ -45,4 +45,13 @@ interface CertificateRepository {
         address: String,
         whatsappNumber: String,
     ): Result<HomeExamDelivery> = Result.failure(UnsupportedOperationException("Not implemented"))
+
+    suspend fun deleteUserCertificate(
+        accessToken: String,
+        certId: String? = null,
+    ): Result<Boolean> = Result.success(false)
+
+    suspend fun deleteAllUserData(
+        accessToken: String,
+    ): Result<Unit> = Result.success(Unit)
 }

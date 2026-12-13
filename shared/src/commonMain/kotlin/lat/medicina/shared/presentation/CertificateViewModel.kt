@@ -29,6 +29,7 @@ import lat.medicina.shared.domain.model.scoreAcuity
 import lat.medicina.shared.domain.model.scoreColorVision
 import lat.medicina.shared.domain.repository.TriageDraftRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
+import lat.medicina.shared.domain.usecase.DeleteUserDataUseCase
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
 import lat.medicina.shared.domain.usecase.ReleaseCertificateUseCase
@@ -49,6 +50,7 @@ private const val HOME_EXAM_FEE_USD = 15
 @Suppress("LongParameterList")
 class CertificateViewModel(
     private val loadCertificateUseCase: LoadCertificateUseCase,
+    private val deleteUserDataUseCase: DeleteUserDataUseCase,
     private val submitTriageAndReserveUseCase: SubmitTriageAndReserveUseCase,
     private val processPaymentIntentUseCase: ProcessPaymentIntentUseCase,
     private val releaseCertificateUseCase: ReleaseCertificateUseCase,
@@ -567,6 +569,82 @@ class CertificateViewModel(
         paymentJob?.cancel()
         paymentJob = null
         _uiState.value = CertificateUiState()
+    }
+
+    fun onDeleteUserCertificate(userId: String?, accessToken: String?) {
+        if (userId.isNullOrBlank() || accessToken.isNullOrBlank()) {
+            _effects.tryEmit(CertificateEffect.ShowSnackbar(SIGN_IN_REQUIRED_MESSAGE))
+            return
+        }
+        val targetCertId = _uiState.value.activeCertId
+        val wasInList = _uiState.value.step is CertificateStep.CertificateList
+        paymentJob?.cancel()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDeletingData = true) }
+            deleteUserDataUseCase.deleteCertificate(
+                userId = userId,
+                accessToken = accessToken,
+                certId = targetCertId,
+            ).fold(
+                onSuccess = { deleted ->
+                    _uiState.update { it.copy(isDeletingData = false, activeCertId = null) }
+                    if (deleted) {
+                        _effects.tryEmit(
+                            CertificateEffect.ShowSnackbar("Certificado eliminado correctamente"),
+                        )
+                        if (wasInList) {
+                            onOpenCertificateList(userId = userId, accessToken = accessToken)
+                        } else {
+                            onLoadEntitlement(userId = userId, accessToken = accessToken)
+                        }
+                    } else {
+                        _effects.tryEmit(
+                            CertificateEffect.ShowSnackbar("No tienes certificados activos para eliminar"),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(isDeletingData = false) }
+                    _effects.tryEmit(
+                        CertificateEffect.ShowSnackbar(
+                            error.message ?: "No se pudo eliminar tu certificado",
+                        ),
+                    )
+                },
+            )
+        }
+    }
+
+    fun onDeleteAllUserData(
+        userId: String?,
+        accessToken: String?,
+        onComplete: () -> Unit = {},
+    ) {
+        paymentJob?.cancel()
+        draftJob?.cancel()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDeletingData = true) }
+            deleteUserDataUseCase.deleteAllData(
+                userId = userId,
+                accessToken = accessToken,
+            ).fold(
+                onSuccess = {
+                    onClearSession()
+                    onComplete()
+                    _effects.tryEmit(
+                        CertificateEffect.ShowSnackbar("Todos tus datos fueron eliminados"),
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(isDeletingData = false) }
+                    _effects.tryEmit(
+                        CertificateEffect.ShowSnackbar(
+                            error.message ?: "No se pudieron eliminar tus datos",
+                        ),
+                    )
+                },
+            )
+        }
     }
 
     private suspend fun executeReserveAndPayment(

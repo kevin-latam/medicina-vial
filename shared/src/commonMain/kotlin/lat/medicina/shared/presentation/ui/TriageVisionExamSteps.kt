@@ -2,6 +2,7 @@ package lat.medicina.shared.presentation.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ private const val STEP_GAP_DP = 14
 private const val CHART_PADDING_DP = 12
 private const val CHART_BOTTOM_PADDING_DP = 6
 private const val LETTER_SPACING = 6
+private const val ROW_SIDE_CLEARANCE_DP = 32
 
 /**
  * Step 5: distance-acuity screening.
@@ -49,21 +51,26 @@ internal fun AcuityStepContent(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(STEP_GAP_DP.dp)) {
         Text(
-            text = "Sin lentes y luego con lentes si los usa: lee la letra más pequeña que puedas " +
-                "distinguir y escríbela. Si no alcanzas a ver una línea, déjala en blanco.",
+            text = "Coloca la pantalla a unos 40–50 cm (largo del brazo). Con tus lentes si los " +
+                "usas para manejar, escribe las 4 letras de cada línea que veas con claridad. " +
+                "Si una línea se ve borrosa, déjala en blanco.",
             style = MaterialTheme.typography.bodyMedium,
             color = InkMuted,
         )
         AcuityChartCard(lines = DEFAULT_ACUITY_LINES)
-        DEFAULT_ACUITY_LINES.forEach { line ->
+        DEFAULT_ACUITY_LINES.forEachIndexed { index, line ->
             AcuityAnswerField(
+                lineIndex = index,
                 line = line,
                 reading = uiState.acuityReadings[line.id].orEmpty(),
                 onReadingChange = { value ->
                     onEvent(
                         TriageFormEvent.AcuityReadingChanged(
                             lineId = line.id,
-                            reading = value.filter(Char::isLetter).take(line.answer.length),
+                            reading = value
+                                .filter(Char::isLetter)
+                                .uppercase()
+                                .take(line.answer.length),
                         ),
                     )
                 },
@@ -84,21 +91,41 @@ private fun AcuityChartCard(lines: List<AcuityLine>) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = CHART_PADDING_DP.dp, end = CHART_PADDING_DP.dp, top = CHART_PADDING_DP.dp),
+                .padding(
+                    start = CHART_PADDING_DP.dp,
+                    end = CHART_PADDING_DP.dp,
+                    top = CHART_PADDING_DP.dp,
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            lines.forEach { line ->
-                Text(
-                    text = line.answer.toSpacedLetters(),
-                    fontSize = line.letterHeightSp.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = LETTER_SPACING.sp,
-                    color = HeroInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = CHART_BOTTOM_PADDING_DP.dp),
-                )
+            lines.forEachIndexed { index, line ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = CHART_BOTTOM_PADDING_DP.dp),
+                ) {
+                    Text(
+                        text = "L${index + 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = InkMuted,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                    Text(
+                        text = line.answer.toSpacedLetters(),
+                        fontSize = line.letterHeightSp.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = LETTER_SPACING.sp,
+                        color = HeroInk,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = ROW_SIDE_CLEARANCE_DP.dp),
+                    )
+                }
             }
         }
     }
@@ -115,15 +142,20 @@ private fun String.toSpacedLetters(): String = trim().map(Char::uppercaseChar).j
 @Suppress("FunctionNaming")
 @Composable
 private fun AcuityAnswerField(
+    lineIndex: Int,
     line: AcuityLine,
     reading: String,
     onReadingChange: (String) -> Unit,
 ) {
+    val lineNumber = lineIndex + 1
+    val sizeDescriptor = line.sizeLabelEs.ifBlank { "Línea $lineNumber" }
     OutlinedTextField(
         value = reading,
         onValueChange = onReadingChange,
-        label = { Text("Letra que ves (altura ${line.letterHeightSp.toInt()} px)", color = HeroInk) },
-        placeholder = { Text("Ej: " + line.answer.first(), color = InkMuted) },
+        label = { Text("Línea $lineNumber · $sizeDescriptor", color = HeroInk) },
+        placeholder = {
+            Text("Escribe las ${line.answer.length} letras de la línea $lineNumber", color = InkMuted)
+        },
         singleLine = true,
         colors = appTextFieldColors(),
         modifier = Modifier.fillMaxWidth(),

@@ -12,6 +12,8 @@ data class AcuityLine(
     val id: String,
     val answer: String,
     val letterHeightSp: Float,
+    val sizeLabelEs: String = "",
+    val snellenEquiv: String = "",
 )
 
 /**
@@ -22,11 +24,41 @@ data class AcuityLine(
  * arbitrary. The chart is a screening aid on a phone screen, not a clinical refraction.
  */
 val DEFAULT_ACUITY_LINES: List<AcuityLine> = listOf(
-    AcuityLine(id = "acuity_1", answer = "FELI", letterHeightSp = 48f),
-    AcuityLine(id = "acuity_2", answer = "ZOBA", letterHeightSp = 34f),
-    AcuityLine(id = "acuity_3", answer = "MITO", letterHeightSp = 24f),
-    AcuityLine(id = "acuity_4", answer = "CUBA", letterHeightSp = 17f),
-    AcuityLine(id = "acuity_5", answer = "NANO", letterHeightSp = 12f),
+    AcuityLine(
+        id = "acuity_1",
+        answer = "FELI",
+        letterHeightSp = 48f,
+        sizeLabelEs = "Letras muy grandes",
+        snellenEquiv = "20/100",
+    ),
+    AcuityLine(
+        id = "acuity_2",
+        answer = "ZOBA",
+        letterHeightSp = 34f,
+        sizeLabelEs = "Letras grandes",
+        snellenEquiv = "20/70",
+    ),
+    AcuityLine(
+        id = "acuity_3",
+        answer = "MITO",
+        letterHeightSp = 24f,
+        sizeLabelEs = "Letras medianas",
+        snellenEquiv = "20/50",
+    ),
+    AcuityLine(
+        id = "acuity_4",
+        answer = "CUBA",
+        letterHeightSp = 17f,
+        sizeLabelEs = "Letras pequeñas",
+        snellenEquiv = "20/40",
+    ),
+    AcuityLine(
+        id = "acuity_5",
+        answer = "NANO",
+        letterHeightSp = 12f,
+        sizeLabelEs = "Letras muy pequeñas",
+        snellenEquiv = "20/25",
+    ),
 )
 
 /**

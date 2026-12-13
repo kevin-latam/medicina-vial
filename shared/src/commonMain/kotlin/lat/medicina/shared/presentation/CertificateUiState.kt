@@ -125,6 +125,7 @@ data class CertificateUiState(
     val activeIdempotencyKey: String? = null,
     val pricing: ServicePricing = ServicePricing(),
     val homeExam: HomeExamUiState = HomeExamUiState(),
+    val isDeletingData: Boolean = false,
 )
 
 sealed interface CertificateEffect {
