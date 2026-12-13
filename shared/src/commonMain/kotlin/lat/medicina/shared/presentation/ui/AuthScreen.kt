@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -34,12 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import lat.medicina.shared.domain.model.AuthProvider
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.ui.theme.HeroCream
@@ -47,7 +46,6 @@ import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.google
-import lat.medicina.shared.resources.github
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.painterResource
 
@@ -149,18 +147,19 @@ fun AuthScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .heightIn(min = 56.dp)
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
                             color = HeroCream
                         )
                     } else {
                         Text(
                             text = if (isSignUpMode) "Crear cuenta" else "Iniciar sesión",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
                         )
                     }
                 }
@@ -199,7 +198,7 @@ fun AuthScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .heightIn(min = 56.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -209,41 +208,15 @@ fun AuthScreen(
                         Image(
                             painter = painterResource(Res.drawable.google),
                             contentDescription = "Google",
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(24.dp),
                             contentScale = ContentScale.Fit
                         )
                         Spacer(modifier = Modifier.size(10.dp))
-                        Text("Continuar con Google", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { onLaunchOAuth(AuthProvider.GITHUB) },
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF24292F)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = androidx.compose.ui.graphics.Color(0xFF24292F),
-                        contentColor = androidx.compose.ui.graphics.Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.github),
-                            contentDescription = "GitHub",
-                            modifier = Modifier.size(20.dp),
-                            contentScale = ContentScale.Fit,
-                            colorFilter = ColorFilter.tint(Color.White)
+                        Text(
+                            text = "Continuar con Google",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
                         )
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text("Continuar con GitHub", fontWeight = FontWeight.Bold)
                     }
                 }
 
