@@ -238,6 +238,19 @@ private fun AppContent(
                                     onVerifyToken = verifyViewModel::verify,
                                     certificateActions = CertificateFlowActions(
                                         onTriageEvent = certificateViewModel::onTriageEvent,
+                                        onTriageNext = {
+                                            certificateViewModel.onTriageNext(
+                                                userId = activeUserId,
+                                                accessToken = token,
+                                            )
+                                        },
+                                        onTriageBack = {
+                                            certificateViewModel.onTriageBack(
+                                                onExit = {
+                                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                                },
+                                            )
+                                        },
                                         onHomeExamEvent = { event ->
                                             certificateViewModel.onHomeExamEvent(event, token)
                                         },

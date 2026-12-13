@@ -4,23 +4,18 @@ import lat.medicina.shared.data.cache.createPlatformCertificateCache
 import lat.medicina.shared.data.repository.InMemoryEvaluationRecordRepository
 import lat.medicina.shared.data.repository.InMemoryHandoffRepository
 import lat.medicina.shared.data.repository.InMemorySessionStateRepository
-import lat.medicina.shared.data.repository.LocalDebtDataRepositoryImpl
 import lat.medicina.shared.data.repository.MockCertificateRepository
 import lat.medicina.shared.data.repository.SupabaseAuthRepository
 import lat.medicina.shared.data.repository.SupabaseCertificateRepository
-import lat.medicina.shared.data.repository.SupabaseInvoiceRepository
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.repository.AuthRepository
 import lat.medicina.shared.domain.repository.CertificateCache
 import lat.medicina.shared.domain.repository.CertificateRepository
-import lat.medicina.shared.domain.repository.DebtDataRepository
 import lat.medicina.shared.domain.repository.EvaluationRecordRepository
 import lat.medicina.shared.domain.repository.HandoffRepository
-import lat.medicina.shared.domain.repository.InvoiceRepository
 import lat.medicina.shared.domain.repository.SessionStateRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.SystemDateTimeProvider
-import lat.medicina.shared.domain.usecase.CalculateDebtInvoiceUseCase
 import lat.medicina.shared.domain.usecase.ConsolidateHandoffsUseCase
 import lat.medicina.shared.domain.usecase.DetectContextDriftUseCase
 import lat.medicina.shared.domain.usecase.DetectOwnershipConflictsUseCase
@@ -43,15 +38,12 @@ import lat.medicina.shared.domain.usecase.rules.MustHaveAgeRule
 import lat.medicina.shared.domain.usecase.rules.TriageRule
 import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateViewModel
-import lat.medicina.shared.presentation.DebtQuizViewModel
-import lat.medicina.shared.presentation.InvoiceReceiptViewModel
 import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val appModule = module {
     // Data Layer
-    single<DebtDataRepository> { LocalDebtDataRepositoryImpl() }
     // GH-600 Domain 3: durable, resumable session state
     single<SessionStateRepository> { InMemorySessionStateRepository() }
     // GH-600 Domain 4: durable evaluation evidence
@@ -81,13 +73,6 @@ val appModule = module {
         )
     }
 
-    single<InvoiceRepository> {
-        SupabaseInvoiceRepository(
-            client = get(),
-            config = get()
-        )
-    }
-
     // Digital Temporary Certificate & Triage Layer
     single<DateTimeProvider> { SystemDateTimeProvider() }
     single<CertificateCache> { createPlatformCertificateCache() }
@@ -102,7 +87,6 @@ val appModule = module {
     single<List<TriageRule>> { listOf(MustHaveAgeRule) }
 
     // Domain Layer
-    factory { CalculateDebtInvoiceUseCase() }
     factory { ValidateTriageRulesUseCase(rules = get(), dateTimeProvider = get()) }
     factory { SubmitTriageAndReserveUseCase(validateTriageRules = get(), repository = get()) }
     factory { ProcessPaymentIntentUseCase(repository = get(), cache = get()) }
@@ -129,9 +113,7 @@ val appModule = module {
     factory { SelectGuardrailControlUseCase() }
 
     // Presentation Layer (lifecycle-scoped via koin-compose-viewmodel)
-    viewModelOf(::DebtQuizViewModel)
     viewModelOf(::AuthViewModel)
-    viewModelOf(::InvoiceReceiptViewModel)
     viewModelOf(::CertificateViewModel)
     viewModelOf(::VerifyCertificateViewModel)
 }

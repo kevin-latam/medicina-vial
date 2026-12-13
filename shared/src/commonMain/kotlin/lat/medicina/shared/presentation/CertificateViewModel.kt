@@ -20,6 +20,7 @@ import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.model.formatCedulaOrNull
+import lat.medicina.shared.domain.model.scoreColorVision
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
 import lat.medicina.shared.domain.usecase.ProcessPaymentIntentUseCase
@@ -28,11 +29,8 @@ import lat.medicina.shared.domain.usecase.RequestHomeExamDeliveryUseCase
 import lat.medicina.shared.domain.usecase.ReserveCertificateResult
 import lat.medicina.shared.domain.usecase.SubmitTriageAndReserveUseCase
 
-private const val PAYMENT_SIMULATION_MESSAGE = "Procesando pago… (simulación)"
-private const val FULL_NAME_ERROR = "Ingresa apellidos y nombres completos"
-private const val CEDULA_ERROR = "Ingresa un número de cédula válido (5 a 9 dígitos)"
+private const val PROCESSING_PAYMENT_MESSAGE = "Confirmando tu reserva y el pago…"
 private const val SIGN_IN_REQUIRED_MESSAGE = "Inicia sesión con Google para obtener tu certificado temporal"
-private const val MIN_NAME_LENGTH = 3
 private const val FIRST_DAY_OF_MONTH = 1
 private const val MIN_ADDRESS_LENGTH = 5
 private const val MIN_WHATSAPP_DIGITS = 7
@@ -61,7 +59,7 @@ class CertificateViewModel(
         paymentJob?.cancel()
         _uiState.update {
             it.copy(
-                step = CertificateStep.TriageCapture,
+                step = CertificateStep.Triage(TriageStep.IDENTITY),
                 fullNameError = null,
                 cedulaError = null,
                 activeCertId = null,
@@ -138,7 +136,7 @@ class CertificateViewModel(
         if (userId.isNullOrBlank()) {
             _uiState.update {
                 it.copy(
-                    step = CertificateStep.TriageCapture,
+                    step = CertificateStep.Triage(TriageStep.IDENTITY),
                     activeCertId = null,
                     activeIdempotencyKey = null,
                 )
@@ -175,7 +173,7 @@ class CertificateViewModel(
                             )
                         }
                     } else {
-                        _uiState.update { it.copy(step = CertificateStep.TriageCapture) }
+                        _uiState.update { it.copy(step = CertificateStep.Triage(TriageStep.IDENTITY)) }
                     }
                 },
                 onFailure = { error ->
@@ -203,7 +201,7 @@ class CertificateViewModel(
                     cedulaError = null,
                 )
                 is TriageFormEvent.CedulaDigitsChanged -> state.copy(
-                    cedulaDigitsInput = event.digits,
+                    cedulaDigitsInput = event.value,
                     cedulaError = null,
                 )
                 is TriageFormEvent.BirthMonthSelected -> state.copy(birthMonth = event.month)
@@ -212,10 +210,88 @@ class CertificateViewModel(
                 is TriageFormEvent.BloodTypeSelected -> state.copy(bloodType = event.bloodType)
                 is TriageFormEvent.UsesGlassesSelected -> state.copy(usesGlasses = event.usesGlasses)
                 is TriageFormEvent.GradeSelected -> state.copy(certificateGrade = event.grade)
+                is TriageFormEvent.ColorVisionReadingChanged -> state.copy(
+                    colorVisionReadings = state.colorVisionReadings + (event.plateId to event.reading),
+                )
+                is TriageFormEvent.PaymentReferenceChanged -> state.copy(
+                    paymentReference = event.value,
+                    paymentReferenceError = null,
+                )
+                is TriageFormEvent.PaymentMethodSelected -> state.copy(paymentMethod = event.method)
             }
         }
     }
 
+    /** Advances to the next step of the questionnaire, validating the current one first. */
+    fun onTriageNext(userId: String?, accessToken: String?) {
+        val state = _uiState.value
+        val step = state.currentTriageStep() ?: return
+        if (!validateStep(state, step)) return
+        if (step.isLast) {
+            onSubmitTriage(userId = userId, accessToken = accessToken)
+        } else {
+            _uiState.update { it.copy(step = CertificateStep.Triage(step.next())) }
+        }
+    }
+
+    /** Goes back one step; on the first step it leaves the questionnaire. */
+    fun onTriageBack(onExit: () -> Unit) {
+        val state = _uiState.value
+        val step = state.currentTriageStep() ?: return
+        if (step.ordinal == 0) {
+            onExit()
+            return
+        }
+        _uiState.update { it.copy(step = CertificateStep.Triage(step.previous())) }
+    }
+
+    /**
+     * Validates [step] and, when something is missing, surfaces the error on that same step.
+     *
+     * The holder is never sent off to a generic error screen for a field they can simply fix: a
+     * blank name or cédula marks the identity fields and stays on the identity step, and a missing
+     * payment reference marks the reference field and stays on the payment step.
+     */
+    private fun validateStep(state: CertificateUiState, step: TriageStep): Boolean = when (step) {
+        TriageStep.IDENTITY -> {
+            if (state.isIdentityComplete()) {
+                true
+            } else {
+                _uiState.update {
+                    it.copy(
+                        fullNameError = if (it.fullNameInput.trim().length < MIN_NAME_LENGTH) {
+                            FULL_NAME_ERROR
+                        } else {
+                            null
+                        },
+                        cedulaError = if (formatCedulaOrNull(it.cedulaPrefix, it.cedulaDigitsInput) == null) {
+                            CEDULA_ERROR
+                        } else {
+                            null
+                        },
+                    )
+                }
+                false
+            }
+        }
+        TriageStep.PAYMENT -> {
+            val problem = state.paymentReferenceProblem()
+            if (problem != null) {
+                _uiState.update { it.copy(paymentReferenceError = problem) }
+            }
+            problem == null
+        }
+        else -> true
+    }
+
+    /**
+     * Submits the triage request and reserves a certificate, then confirms the payment.
+     *
+     * The field-level validation already happened as the holder advanced through the steps, so the
+     * only guard left here is the session: without a user and a token there is nothing to reserve
+     * against. The payment itself goes through [SubmitTriageAndReserveUseCase] and
+     * [ProcessPaymentIntentUseCase]; there is no simulated payment path.
+     */
     fun onSubmitTriage(userId: String?, accessToken: String?) {
         if (userId.isNullOrBlank() || accessToken.isNullOrBlank()) {
             _uiState.update {
@@ -226,16 +302,9 @@ class CertificateViewModel(
 
         val state = _uiState.value
         val trimmedName = state.fullNameInput.trim()
-        val formattedCedula = formatCedulaOrNull(state.cedulaPrefix, state.cedulaDigitsInput)
-        if (trimmedName.length < MIN_NAME_LENGTH || formattedCedula == null) {
-            _uiState.update {
-                it.copy(
-                    fullNameError = if (trimmedName.length < MIN_NAME_LENGTH) FULL_NAME_ERROR else null,
-                    cedulaError = if (formattedCedula == null) CEDULA_ERROR else null,
-                )
-            }
-            return
-        }
+        val formattedCedula = requireNotNull(
+            formatCedulaOrNull(state.cedulaPrefix, state.cedulaDigitsInput),
+        ) { "onSubmitTriage requires a complete identity step" }
 
         val idempotencyKey = state.activeIdempotencyKey
             ?: buildIdempotencyKey(userId, dateTimeProvider.nowEpochMs(), ++attemptCounter)
@@ -248,18 +317,21 @@ class CertificateViewModel(
             sex = state.selectedSex,
             fullName = trimmedName.uppercase(),
             cedula = formattedCedula,
-            answers = mapOf(
-                "blood_type" to state.bloodType.name,
-                "uses_glasses" to if (state.usesGlasses) "SI" else "NO",
-                "certificate_grade" to state.certificateGrade.number.toString(),
-            ),
+            answers = buildMap {
+                put("blood_type", state.bloodType.name)
+                put("uses_glasses", if (state.usesGlasses) "SI" else "NO")
+                put("certificate_grade", state.certificateGrade.number.toString())
+                put("payment_reference", state.paymentReference.trim())
+                put("payment_method", state.paymentMethod.name)
+                put("color_vision_score", scoreColorVision(state.colorVisionReadings).toString())
+            },
         )
 
         paymentJob?.cancel()
         paymentJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    step = CertificateStep.ProcessingPayment(PAYMENT_SIMULATION_MESSAGE),
+                    step = CertificateStep.ProcessingPayment(PROCESSING_PAYMENT_MESSAGE),
                     activeIdempotencyKey = idempotencyKey,
                 )
             }
@@ -280,7 +352,7 @@ class CertificateViewModel(
 
         _uiState.update {
             it.copy(
-                step = CertificateStep.TriageCapture,
+                step = CertificateStep.Triage(TriageStep.PAYMENT),
                 activeCertId = null,
                 activeIdempotencyKey = null,
             )
@@ -381,9 +453,10 @@ class CertificateViewModel(
     fun onRetryFromError() {
         _uiState.update {
             it.copy(
-                step = CertificateStep.TriageCapture,
+                step = CertificateStep.Triage(TriageStep.IDENTITY),
                 fullNameError = null,
                 cedulaError = null,
+                paymentReferenceError = null,
                 activeIdempotencyKey = null,
             )
         }

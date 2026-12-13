@@ -281,6 +281,9 @@ class MockCertificateRepository(
     internal fun inspectStatusForTest(certId: String): CertificateStatus? =
         rows.firstOrNull { it.certId == certId }?.status
 
+    internal fun inspectTriageRequestForTest(certId: String): TriageRequest? =
+        rows.firstOrNull { it.certId == certId }?.triageRequest
+
     internal fun inspectSerialIndexForTest(certId: String): Int? =
         rows.firstOrNull { it.certId == certId }?.serialIndex
 

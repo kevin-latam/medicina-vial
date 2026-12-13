@@ -133,12 +133,14 @@ private fun DrawerAccountCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = InkMuted,
                     )
-                    Text(
-                        text = activeAccount?.email ?: "Inicia sesión con Google",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = HeroInk,
-                    )
+                    activeAccount?.email?.let { email ->
+                        Text(
+                            text = email,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HeroInk,
+                        )
+                    }
                 }
             }
             DrawerAccountButtons(
@@ -233,24 +235,42 @@ private fun DrawerNavigationItems(
         unselectedContainerColor = Color.Transparent,
         unselectedTextColor = HeroInk,
     )
-    NavigationDrawerItem(
-        label = { Text("Inicio", fontWeight = FontWeight.Bold) },
-        selected = isHomeSelected,
-        onClick = onGoHome,
-        colors = itemColors,
-        shape = RoundedCornerShape(10.dp),
-    )
-    Spacer(modifier = Modifier.height(4.dp))
-    NavigationDrawerItem(
-        label = {
-            Text(
-                text = "Certificados Médicos",
-                fontWeight = FontWeight.Bold,
+    Column {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.5.dp, HeroInk),
+        ) {
+            NavigationDrawerItem(
+                label = { Text("Inicio", fontWeight = FontWeight.Bold) },
+                selected = isHomeSelected,
+                onClick = onGoHome,
+                colors = itemColors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
-        },
-        selected = !isHomeSelected,
-        onClick = onOpenCertificate,
-        colors = itemColors,
-        shape = RoundedCornerShape(10.dp),
-    )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.5.dp, HeroInk),
+        ) {
+            NavigationDrawerItem(
+                label = {
+                    Text(
+                        text = "Certificados Médicos",
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                selected = !isHomeSelected,
+                onClick = onOpenCertificate,
+                colors = itemColors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

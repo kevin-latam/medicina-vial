@@ -14,11 +14,15 @@ import lat.medicina.shared.domain.model.CertificateReservation
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.CertificateVerificationResult
 import lat.medicina.shared.domain.model.RuleOutcome
+import lat.medicina.shared.domain.model.DEFAULT_ISHIHARA_PLATES
+import lat.medicina.shared.domain.model.ISHIHARA_PASS_THRESHOLD
 import lat.medicina.shared.domain.model.TriageRequest
 import lat.medicina.shared.domain.model.formatCedulaOrNull
 import lat.medicina.shared.domain.model.formatEpochMsAsDdMmYyyy
 import lat.medicina.shared.domain.model.formatRemainingCountdown
 import lat.medicina.shared.domain.model.formatVes
+import lat.medicina.shared.domain.model.passedColorVisionScreening
+import lat.medicina.shared.domain.model.scoreColorVision
 import lat.medicina.shared.domain.repository.CertificateRepository
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.service.PassTokenVerifier
@@ -317,4 +321,28 @@ class CertificateDomainTest {
         assertEquals("Bs. 1.200,00", formatVes(1200.0))
         assertEquals("Bs. 900,50", formatVes(900.5))
     }
+    @Test
+    fun colorVisionScoringIgnoresBlankReadingsAndTrimsWhitespace() {
+        // Every plate read correctly: the score is the number of plates.
+        assertEquals(
+            DEFAULT_ISHIHARA_PLATES.size,
+            scoreColorVision(mapOf("plate_1" to "12", "plate_2" to "08", "plate_3" to "74")),
+        )
+        // Blank readings are not counted at all, so a holder who sees nothing still gets credit
+        // for the plates they did read instead of being failed for the blanks.
+        assertEquals(1, scoreColorVision(mapOf("plate_1" to "12", "plate_2" to "", "plate_3" to "  ")))
+        // A wrong reading scores nothing, and surrounding whitespace on a right one does not cost.
+        assertEquals(0, scoreColorVision(mapOf("plate_1" to "21")))
+        assertEquals(1, scoreColorVision(mapOf("plate_1" to "  12  ")))
+        assertEquals(0, scoreColorVision(emptyMap()))
+    }
+
+    @Test
+    fun colorVisionPassThresholdIsInclusiveAndBelowPlateCount() {
+        assertTrue(ISHIHARA_PASS_THRESHOLD < DEFAULT_ISHIHARA_PLATES.size)
+        assertFalse(passedColorVisionScreening(ISHIHARA_PASS_THRESHOLD - 1))
+        assertTrue(passedColorVisionScreening(ISHIHARA_PASS_THRESHOLD))
+        assertTrue(passedColorVisionScreening(DEFAULT_ISHIHARA_PLATES.size))
+    }
+
 }

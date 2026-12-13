@@ -5,8 +5,8 @@ package lat.medicina.shared.presentation.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,17 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,115 +43,35 @@ import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
-import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 import lat.medicina.shared.presentation.ui.theme.InkMuted
-import lat.medicina.shared.presentation.ui.theme.PaperVariant
+import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 
-private const val MAX_FORM_WIDTH_DP = 560
-private const val MOBILE_BREAKPOINT_DP = 600
-private const val CARD_CORNER_DP = 16
-private const val CARD_BORDER_DP = 2
-private const val CARD_PADDING_DP = 20
-private const val SECTION_SPACING_DP = 14
-private const val BUTTON_HEIGHT_DP = 48
-private const val BUTTON_CORNER_DP = 10
-private const val DROPDOWN_MAX_HEIGHT_DP = 260
-private const val PREFIX_WIDTH_DP = 76
+internal const val BUTTON_CORNER_DP = 10
+internal const val DROPDOWN_MAX_HEIGHT_DP = 260
+internal const val PREFIX_WIDTH_DP = 76
+internal const val FIELD_HEIGHT_DP = 48
+private const val SECTION_GAP_DP = 14
+private const val MONTH_LABEL_OFFSET = 1
 private const val MIN_BIRTH_YEAR = 1930
 private const val MAX_BIRTH_YEAR = 2026
-private const val MONTH_PAD = 2
 
 private val MONTHS = listOf(
     "01 - Ene", "02 - Feb", "03 - Mar", "04 - Abr",
     "05 - May", "06 - Jun", "07 - Jul", "08 - Ago",
     "09 - Sep", "10 - Oct", "11 - Nov", "12 - Dic",
-).mapIndexed { index, label -> (index + 1) to label }
+).mapIndexed { index, label -> (index + MONTH_LABEL_OFFSET) to label }
 
 private val BIRTH_YEARS = (MAX_BIRTH_YEAR downTo MIN_BIRTH_YEAR).toList()
 
-data class TriageFormActions(
-    val onEvent: (TriageFormEvent) -> Unit,
-    val onNext: () -> Unit,
-    val onBack: () -> Unit,
-)
-
+/** Step 1: who the certificate belongs to. */
 @Suppress("FunctionNaming")
 @Composable
-fun TriageFormScreen(
-    uiState: CertificateUiState,
-    actions: TriageFormActions,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isMobile = maxWidth < MOBILE_BREAKPOINT_DP.dp
-        val horizontalPad = if (isMobile) 8.dp else 32.dp
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = horizontalPad, vertical = CARD_PADDING_DP.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(modifier = Modifier.widthIn(max = MAX_FORM_WIDTH_DP.dp).fillMaxWidth()) {
-                    Text(
-                        text = "TRIAJE · CERTIFICADO TEMPORAL",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = HeroCream,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(CARD_CORNER_DP.dp),
-                        colors = CardDefaults.cardColors(containerColor = HeroCream),
-                        border = BorderStroke(CARD_BORDER_DP.dp, HeroInk),
-) {
-                        TriageFormCardBody(uiState = uiState, onEvent = actions.onEvent)
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    TriageFormButtons(
-                        nextLabel = "Siguiente",
-                        onBack = actions.onBack,
-                        onNext = actions.onNext,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Suppress("FunctionNaming")
-@Composable
-private fun TriageFormCardBody(
+internal fun IdentityStepContent(
     uiState: CertificateUiState,
     onEvent: (TriageFormEvent) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(CARD_PADDING_DP.dp),
-        verticalArrangement = Arrangement.spacedBy(SECTION_SPACING_DP.dp),
-    ) {
-        Text(
-            text = "Datos del titular",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = HeroInk,
-        )
-        OutlinedTextField(
-            value = uiState.fullNameInput,
-            onValueChange = { onEvent(TriageFormEvent.FullNameChanged(it)) },
-            label = { Text("APELLIDOS, NOMBRES", color = HeroInk) },
-            placeholder = { Text("GARCÍA PÉREZ, JUAN CARLOS", color = InkMuted) },
-            isError = uiState.fullNameError != null,
-            supportingText = uiState.fullNameError?.let { msg -> { Text(msg) } },
-            singleLine = true,
-            colors = appTextFieldColors(),
-            modifier = Modifier.fillMaxWidth(),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP_DP.dp)) {
+        FullNameField(uiState = uiState, onEvent = onEvent)
         CedulaInputRow(
             prefix = uiState.cedulaPrefix,
             digits = uiState.cedulaDigitsInput,
@@ -170,82 +85,74 @@ private fun TriageFormCardBody(
             onMonthSelect = { onEvent(TriageFormEvent.BirthMonthSelected(it)) },
             onYearSelect = { onEvent(TriageFormEvent.BirthYearSelected(it)) },
         )
-        TriageDropdownSelectors(uiState = uiState, onEvent = onEvent)
     }
 }
 
 @Suppress("FunctionNaming")
 @Composable
-private fun TriageDropdownSelectors(
+private fun FullNameField(
     uiState: CertificateUiState,
     onEvent: (TriageFormEvent) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(SECTION_SPACING_DP.dp)) {
-        LabeledDropdownRow(
-            title = "Sexo biológico",
-            selectedLabel = if (uiState.selectedSex == BiologicalSex.FEMALE) "Femenino (F)" else "Masculino (M)",
-            options = listOf(BiologicalSex.FEMALE to "Femenino (F)", BiologicalSex.MALE to "Masculino (M)"),
-            onSelect = { onEvent(TriageFormEvent.SexSelected(it)) },
-        )
-        LabeledDropdownRow(
-            title = "Grupo sanguíneo",
-            selectedLabel = uiState.bloodType.labelEs,
-            options = BloodType.entries.map { it to it.labelEs },
-            onSelect = { onEvent(TriageFormEvent.BloodTypeSelected(it)) },
-        )
-        LabeledDropdownRow(
-            title = "¿Usa lentes correctivos?",
-            selectedLabel = if (uiState.usesGlasses) "Sí" else "No",
-            options = listOf(false to "No", true to "Sí"),
-            onSelect = { onEvent(TriageFormEvent.UsesGlassesSelected(it)) },
-        )
-        LabeledDropdownRow(
-            title = "Grado",
-            selectedLabel = "${uiState.certificateGrade.shortLabel} Grado",
-            options = CertificateGrade.entries.map { it to "${it.shortLabel} Grado" },
-            onSelect = { onEvent(TriageFormEvent.GradeSelected(it)) },
-        )
-    }
+    OutlinedTextField(
+        value = uiState.fullNameInput,
+        onValueChange = { onEvent(TriageFormEvent.FullNameChanged(it)) },
+        label = { Text("APELLIDOS, NOMBRES", color = HeroInk) },
+        placeholder = { Text("GARCÍA PÉREZ, JUAN CARLOS", color = InkMuted) },
+        isError = uiState.fullNameError != null,
+        supportingText = uiState.fullNameError?.let { msg -> { Text(msg) } },
+        singleLine = true,
+        colors = appTextFieldColors(),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
+/** Step 2: the medical facts the certificate records. */
 @Suppress("FunctionNaming")
 @Composable
-private fun <T> LabeledDropdownRow(
-    title: String,
-    selectedLabel: String,
-    options: List<Pair<T, String>>,
-    onSelect: (T) -> Unit,
+internal fun MedicalDataStepContent(
+    uiState: CertificateUiState,
+    onEvent: (TriageFormEvent) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = HeroInk,
+    Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP_DP.dp)) {
+        LabeledChipRow(
+            title = "Sexo biológico",
+            options = listOf(
+                BiologicalSex.FEMALE to "Femenino (F)",
+                BiologicalSex.MALE to "Masculino (M)",
+            ),
+            isSelected = { it == uiState.selectedSex },
+            onSelect = { onEvent(TriageFormEvent.SexSelected(it)) },
         )
-        Box(modifier = Modifier.fillMaxWidth()) {
-            SelectorFieldBox(label = selectedLabel, onClick = { expanded = true })
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                containerColor = HeroCream,
-                modifier = Modifier.heightIn(max = DROPDOWN_MAX_HEIGHT_DP.dp),
-            ) {
-                options.forEach { (value, label) ->
-                    DropdownMenuItem(
-                        text = { Text(label, color = HeroInk) },
-                        onClick = {
-                            expanded = false
-                            onSelect(value)
-                        },
-                    )
-                }
-            }
-        }
+        LabeledChipRow(
+            title = "Grupo sanguíneo",
+            options = BloodType.entries.map { it to it.labelEs },
+            isSelected = { it == uiState.bloodType },
+            onSelect = { onEvent(TriageFormEvent.BloodTypeSelected(it)) },
+        )
+        LabeledChipRow(
+            title = "¿Usa lentes correctivos?",
+            options = listOf(false to "No", true to "Sí"),
+            isSelected = { it == uiState.usesGlasses },
+            onSelect = { onEvent(TriageFormEvent.UsesGlassesSelected(it)) },
+        )
     }
 }
 
+/** Step 3: the school grade the certificate is issued for. */
+@Suppress("FunctionNaming")
+@Composable
+internal fun GradeStepContent(
+    uiState: CertificateUiState,
+    onEvent: (TriageFormEvent) -> Unit,
+) {
+    LabeledChipRow(
+        title = "Grado",
+        options = CertificateGrade.entries.map { it to "${it.shortLabel} Grado" },
+        isSelected = { it == uiState.certificateGrade },
+        onSelect = { onEvent(TriageFormEvent.GradeSelected(it)) },
+    )
+}
 
 @Suppress("FunctionNaming")
 @Composable
@@ -259,7 +166,7 @@ private fun CedulaInputRow(
     val fieldColors = appTextFieldColors()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = "Cédula de Identidad",
+            text = "Cédula de identidad",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = HeroInk,
@@ -273,7 +180,7 @@ private fun CedulaInputRow(
             OutlinedTextField(
                 value = digits,
                 onValueChange = onDigitsChange,
-                placeholder = { Text("22.222.222", color = InkMuted) },
+                placeholder = { Text("22.222.222", color = InkMuted, fontFamily = FontFamily.Monospace) },
                 isError = error != null,
                 supportingText = error?.let { msg -> { Text(msg) } },
                 singleLine = true,
@@ -296,23 +203,23 @@ private fun CedulaPrefixDropdown(
             onClick = { expanded = true },
             modifier = Modifier.width(PREFIX_WIDTH_DP.dp).height(56.dp),
             shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-            color = PaperVariant,
+            color = HeroCream,
             border = BorderStroke(1.dp, HeroInk),
         ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = prefix.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = HeroInk,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    DropdownChevronIcon()
-                }
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = prefix.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = HeroInk,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                DropdownChevronIcon()
+            }
         }
         DropdownMenu(
             expanded = expanded,
@@ -349,7 +256,7 @@ private fun BirthMonthYearRow(
     var monthMenuOpen by remember { mutableStateOf(false) }
     var yearMenuOpen by remember { mutableStateOf(false) }
     val monthLabel = MONTHS.firstOrNull { it.first == selectedMonth }?.second
-        ?: selectedMonth.toString().padStart(MONTH_PAD, '0')
+        ?: selectedMonth.toString().padStart(2, '0')
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -406,12 +313,12 @@ private fun BirthMonthYearRow(
 
 @Suppress("FunctionNaming")
 @Composable
-private fun SelectorFieldBox(label: String, onClick: () -> Unit) {
+internal fun SelectorFieldBox(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(BUTTON_HEIGHT_DP.dp),
+        modifier = Modifier.fillMaxWidth().height(FIELD_HEIGHT_DP.dp),
         shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-        color = PaperVariant,
+        color = HeroCream,
         border = BorderStroke(1.5.dp, HeroInk),
     ) {
         Row(
@@ -430,37 +337,60 @@ private fun SelectorFieldBox(label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * A question whose answers are short, laid out as a wrapping row of chips instead of a
+ * full-width dropdown: a dropdown would waste most of the row on options like "O+" or "M".
+ */
 @Suppress("FunctionNaming")
 @Composable
-private fun TriageFormButtons(
-    nextLabel: String,
-    onBack: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier,
+internal fun <T> LabeledChipRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    isSelected: (T) -> Boolean,
+    onSelect: (T) -> Unit,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Button(
-            onClick = onBack,
-            shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-            modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = HeroCream,
-                contentColor = HeroInk,
-            ),
-            border = BorderStroke(1.dp, HeroInk),
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = HeroInk,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Atrás", fontWeight = FontWeight.SemiBold)
-        }
-        Button(
-            onClick = onNext,
-            shape = RoundedCornerShape(BUTTON_CORNER_DP.dp),
-            modifier = Modifier.weight(1f).height(BUTTON_HEIGHT_DP.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HeroInk, contentColor = HeroCream),
-        ) {
-            Text(nextLabel, fontWeight = FontWeight.Bold)
+            options.forEach { (value, label) ->
+                val selected = isSelected(value)
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelect(value) },
+                    shape = RoundedCornerShape(8.dp),
+                    label = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = HeroCream,
+                        labelColor = HeroInk,
+                        selectedContainerColor = HeroInk,
+                        selectedLabelColor = HeroCream,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        borderColor = HeroInk,
+                        selectedBorderColor = HeroInk,
+                        borderWidth = 1.5.dp,
+                        selectedBorderWidth = 1.5.dp,
+                    ),
+                )
+            }
         }
     }
 }
