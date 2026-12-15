@@ -2,7 +2,7 @@
 agp = "8.10.1"
 jetbrainsLifecycle = "2.9.0"
 datastorePreferences = "1.1.7"
-kotlin = "2.5.0" # Unlocks Ktor 3.6.x (metadata 2.3.0); minimal 2.3.x jump
+kotlin = "2.3.21" # Unlocks Ktor 3.6.x (metadata 2.3.0); minimal 2.3.x jump
 ksp = "2.3.15"
 
 coreKtx = "1.16.0"
