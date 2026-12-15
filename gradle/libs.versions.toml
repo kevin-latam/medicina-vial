@@ -1,8 +1,8 @@
 [versions]
 agp = "8.10.1"
-jetbrainsLifecycle = "2.9.0"
+jetbrainsLifecycle = "2.10.0"
 datastorePreferences = "1.1.7"
-kotlin = "2.3.21" # Unlocks Ktor 3.6.x (metadata 2.3.0); minimal 2.3.x jump
+kotlin = "2.4.21" # Latest Kotlin 2.4.x compatible with AGP 8.10.1
 ksp = "2.3.15"
 
 coreKtx = "1.16.0"
@@ -16,9 +16,9 @@ ktorClientDarwin = "3.6.2" # iOS Ktor engine
 ktorClientJs = "3.6.2" # JS/Wasm Ktor engine
 activityCompose = "1.10.1"
 composeBom = "2025.05.00"
-composeMultiplatform = "1.8.0" # JetBrains Compose plugin version
-jetbrainsNavigation = "2.9.0"
-koin = "4.1.1"
+composeMultiplatform = "1.11.1" # JetBrains Compose plugin version (last AGP 8.x line)
+jetbrainsNavigation = "2.9.2"
+koin = "4.2.2"
 napier = "2.7.1"
 detekt = "1.23.8"
 composeRules = "0.7.0"

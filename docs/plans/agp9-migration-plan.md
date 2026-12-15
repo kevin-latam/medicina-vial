@@ -80,42 +80,18 @@ Each link is required by the one before it; none can be skipped independently.
 | Item | Current value | Target |
 |---|---|---|
 | `agp` | `8.10.1` | `9.5.3` |
-| Gradle wrapper | `8.14.2` | `9.6.0` |
-| `kotlin` | `2.3.21` | `2.5.0` |
-| `composeMultiplatform` | `1.8.0` | `1.13.0` |
-| `compileSdk` / `targetSdk` | `35` | `37` |
+| Gradle wrapper | `9.9.4` | `>= 9.6.0` (done) |
+| `kotlin` | `2.4.21` | `2.5.0` |
+| `composeMultiplatform` | `1.11.1` | `1.13.0` |
+| `compileSdk` / `targetSdk` | `36` / `35` | `37` |
 
 ## Dependabot `ignore` rules
 
-`.github/dependabot.yml` carries 22 `ignore` rules that keep Dependabot from re-raising
-updates that cannot build on the current toolchain. They are split across the two ceilings
-described above:
-
-**AGP / compileSdk ceiling** — artifacts whose AAR metadata declares
-`minAndroidGradlePluginVersion >= 9.1.0` and/or `minCompileSdk >= 37`:
-
-| Dependency | Ignored from |
-|---|---|
-| `com.android.application`, `com.android.library` | `9.x` |
-| `org.jetbrains.compose` | `>=1.12.0` |
-| `androidx.compose:compose-bom` | `>=2026.08.00` |
-| `androidx.navigation:navigation-compose`, `org.jetbrains.androidx.navigation:navigation-compose` | `>=2.10.0` |
-| `androidx.lifecycle:lifecycle-runtime-compose`, `androidx.lifecycle:lifecycle-viewmodel-compose`, `org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose`, `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose` | `>=2.11.0` |
-| `androidx.core:core`, `androidx.core:core-ktx` | `>=1.19.0` |
-| `androidx.activity:activity`, `androidx.activity:activity-compose`, `androidx.activity:activity-ktx` | `>=1.13.0` |
-| `androidx.datastore:datastore-preferences-core` | `>=1.3.0` |
-
-**Kotlin compiler ABI ceiling** — artifacts published with ABI 2.4.x:
-
-| Dependency | Ignored from |
-|---|---|
-| `org.jetbrains.kotlin.android`, `org.jetbrains.kotlin.multiplatform`, `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization` | `>=2.5.0` |
-| `io.nlopez.compose.rules:detekt` | `>=0.7.0` |
-| `org.jetbrains.kotlinx:kotlinx-serialization-json` | `>=1.12.0` |
-
-Each floor is the **last compatible** version rather than an arbitrary cutoff, so Dependabot
-keeps proposing safe bumps and only skips what cannot compile. The rules are removed as part
-of the AGP 9 / Kotlin 2.5 migration.
+`.github/dependabot.yml` ignores coupled KMP / Android toolchain families (`com.android.*`,
+`org.jetbrains.kotlin.*`, `com.google.devtools.ksp`, `org.jetbrains.compose*`,
+`org.jetbrains.androidx.*`, `androidx.*`, `org.jetbrains.kotlinx:*`) so Dependabot does not
+open broken partial toolchain PRs or fail `:kotlinWasmStoreYarnLock`. Dependabot remains
+active for standalone Gradle libraries (Koin, Ktor, Napier, Detekt, JUnit) and GitHub Actions.
 
 ## Known knock-on effects
 
@@ -124,10 +100,9 @@ of the AGP 9 / Kotlin 2.5 migration.
 2. **`ktor-client-okhttp` stays on CIO** — `shared/build.gradle.kts` documents that
    `ktor-client-okhttp:3.6.2` pulls `okhttp-android:5.5.1`, which requires `compileSdk 37+`,
    unsupported by AGP 8.10.1. This constraint lifts as part of this migration.
-3. **`iosX64` target** — Compose Multiplatform 1.13 no longer publishes `iosX64` artifacts, so
-   the `iosX64()` entry in `shared/build.gradle.kts` must be dropped. This is a **CMP 1.13**
-   requirement, not an AGP 9 one. `iosArm64` (devices) and `iosSimulatorArm64` (Apple Silicon
-   simulator) still cover the supported Apple platforms.
+3. **`iosX64` target** — already removed when upgrading to Compose Multiplatform 1.11.1, which
+   no longer publishes `iosX64` artifacts. `iosArm64` (devices) and `iosSimulatorArm64` (Apple
+   Silicon simulator) cover all supported Apple platforms.
 4. **Wasm test target needs an executable** — CMP 1.13 fails
    `:shared:checkComposeUiTestConfigurationForWasmJs`:
    `Compose UI tests for the 'wasmJs' target are not bundled with webpack: no executable binary is
