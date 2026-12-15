@@ -13,6 +13,20 @@ updates:
       - dependencies
     commit-message:
       prefix: "chore(deps)"
+    # AGP 9 is not a standalone version bump: AGP 9.5.3 requires Gradle >= 9.6.0, which in turn
+    # requires Kotlin 2.5.x, Compose Multiplatform 1.13.x and compileSdk >= 37. Landing it as a
+    # one-line change fails the build ("Minimum supported Gradle version is 9.6.0"), so it is
+    # tracked as a migration plan instead of an automated PR. See docs/plans/agp9-migration-plan.md.
+    ignore:
+      - dependency-name: "com.android.application"
+        versions: ["9.x"]
+      - dependency-name: "com.android.library"
+        versions: ["9.x"]
+    # Deliberately narrow: only AGP itself is ignored. The routine Compose / AndroidX bumps are
+    # *also* AGP >= 9.1-gated (Compose 1.13, Material3 1.5, navigation 2.10, core-ktx 1.19
+    # declare androidGradlePluginVersion >= 9.1), but they are left enabled on purpose — a
+    # blanket ignore would suppress the dependency-review signal the GH-600 Domain 4 gate is
+    # built on, and the PRs rebase cleanly once AGP 9 lands.
     # Batch the routine Gradle bumps into one PR; major-version bumps still get
     # their own PR because they are the ones worth reviewing individually.
     groups:
