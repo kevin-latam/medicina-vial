@@ -24,7 +24,6 @@ kotlin {
 
     val xcf = XCFramework("Shared")
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64()
     ).forEach { iosTarget ->
@@ -106,7 +105,7 @@ compose.resources {
 
 android {
     namespace = "lat.medicina.shared"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 24
     }
