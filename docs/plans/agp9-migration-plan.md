@@ -25,7 +25,9 @@ As of 2026-12-15 the open Dependabot PRs are all gated by this same chain:
 | PR | Bump | Required checks | Why it cannot land yet |
 |---|---|---|---|
 | #20 | `gradle-wrapper` 8.14.2 → 9.9.4 | ✅ all green | None — this is the **first** link of the chain and is mergeable once reviewed. |
-| #19 | `gradle-minor-patch` group (18 updates) | ❌ `build`, `build-and-test-wasm`, `analyze` | Pulls Compose 1.13.0 / navigation 2.10.0 / core-ktx 1.19.0 (AGP >= 9.1), plus the CMP 1.13 Wasm break below. |
+| #19 | `gradle-minor-patch` group (18 updates) | ❌ `build`, `build-and-test-wasm`, `analyze` | **Closed.** Pulls Compose 1.13.0 / navigation 2.10.0 / core-ktx 1.19.0 (AGP >= 9.1), plus the CMP 1.13 Wasm break below. Archived as tag `archive/dependabot-gradle-minor-patch-gated`. |
+| #24 | AGP 8.10.1-compatible subset of #19 | ⏳ running | `kotlinx-coroutines 1.11.0`, `kotlinx-serialization-json 1.11.0`, `compose-rules-detekt 0.7.0` — the bumps that stay inside both ceilings. |
+| #25 | 22 Dependabot `ignore` rules | ⏳ running | Stops Dependabot from re-raising the gated updates. |
 
 The upstream Compose and AndroidX artifacts (Compose 1.13, Material3 1.5, navigation 2.10,
 core-ktx 1.19, lifecycle 2.11) all now declare `androidGradlePluginVersion >= 9.1`, so
