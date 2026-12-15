@@ -52,6 +52,10 @@ actual fun launchAuthRedirect(url: String) {
     window.location.href = url
 }
 
+actual fun openExternalUrl(url: String) {
+    window.open(url, "_blank", "noopener,noreferrer")
+}
+
 actual suspend fun createPkceChallenge(): PkceChallenge? {
     val raw = runCatching { jsGeneratePkcePair().await().toString() }
         .onFailure { error -> if (error is CancellationException) throw error }

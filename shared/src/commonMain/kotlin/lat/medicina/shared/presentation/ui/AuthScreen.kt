@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import lat.medicina.shared.domain.model.AuthProvider
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.ui.theme.HeroCream
@@ -158,8 +157,8 @@ fun AuthScreen(
                     } else {
                         Text(
                             text = if (isSignUpMode) "Crear cuenta" else "Iniciar sesión",
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
                         )
                     }
                 }
@@ -214,8 +213,8 @@ fun AuthScreen(
                         Spacer(modifier = Modifier.size(10.dp))
                         Text(
                             text = "Continuar con Google",
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
                         )
                     }
                 }

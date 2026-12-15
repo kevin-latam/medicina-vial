@@ -23,7 +23,6 @@ import lat.medicina.shared.presentation.ui.theme.HeroInk
 private const val AVATAR_SIZE_DP = 40
 private const val AVATAR_BORDER_DP = 2
 private const val AVATAR_ICON_SIZE_DP = 20
-
 /**
  * Top-bar account affordance. Renders a filled initials badge when signed in and a person
  * outline when signed out, so the login state stays visible from every screen. Tapping opens

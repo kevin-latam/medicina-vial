@@ -2,8 +2,17 @@ package lat.medicina.shared.domain.service
 
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
+import java.awt.Desktop
+import java.net.URI
 
 actual fun launchAuthRedirect(url: String) = Unit
+actual fun openExternalUrl(url: String) {
+    runCatching {
+        val uri = URI(url)
+        if (!Desktop.isDesktopSupported()) return
+        Desktop.getDesktop().browse(uri)
+    }
+}
 actual suspend fun createPkceChallenge(): PkceChallenge? = null
 actual fun readAuthCallbackPkceCode(): PkceCallback? = null
 actual fun readAuthCallbackAccessToken(): String? = null
