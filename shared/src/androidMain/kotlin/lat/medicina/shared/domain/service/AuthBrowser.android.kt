@@ -100,6 +100,10 @@ actual fun launchAuthRedirect(url: String) {
     runCatching { context.startActivity(intent) }
 }
 
+actual fun openExternalUrl(url: String) {
+    launchAuthRedirect(url)
+}
+
 actual suspend fun createPkceChallenge(): PkceChallenge? {
     val prefs = AndroidAuthBrowserBridge.prefsOrNull() ?: return null
     val bytes = ByteArray(PKCE_VERIFIER_BYTES)

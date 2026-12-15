@@ -2,8 +2,14 @@ package lat.medicina.shared.domain.service
 
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
 
 actual fun launchAuthRedirect(url: String) = Unit
+actual fun openExternalUrl(url: String) {
+    val nsUrl = NSURL.URLWithString(url) ?: return
+    UIApplication.sharedApplication.openURL(nsUrl)
+}
 actual suspend fun createPkceChallenge(): PkceChallenge? = null
 actual fun readAuthCallbackPkceCode(): PkceCallback? = null
 actual fun readAuthCallbackAccessToken(): String? = null

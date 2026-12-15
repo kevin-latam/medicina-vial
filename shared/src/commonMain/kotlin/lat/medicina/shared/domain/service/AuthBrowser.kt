@@ -14,6 +14,8 @@ data class PkceCallback(
 )
 
 expect fun launchAuthRedirect(url: String)
+
+expect fun openExternalUrl(url: String)
 expect fun getBrowserOrigin(): String
 expect suspend fun createPkceChallenge(): PkceChallenge?
 expect fun readAuthCallbackPkceCode(): PkceCallback?

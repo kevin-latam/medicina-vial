@@ -61,6 +61,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
 import lat.medicina.shared.domain.service.addBrowserPopStateListener
+import lat.medicina.shared.domain.service.openExternalUrl
 import lat.medicina.shared.domain.service.pushBrowserHistoryState
 import lat.medicina.shared.domain.service.readInitialVerifyToken
 import lat.medicina.shared.presentation.AuthUiState
@@ -77,7 +78,10 @@ import lat.medicina.shared.presentation.ui.AppDrawerSheet
 import lat.medicina.shared.presentation.ui.AuthScreen
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
+import lat.medicina.shared.presentation.ui.GitHubRepoButton
 import lat.medicina.shared.presentation.ui.IntroScreen
+import lat.medicina.shared.presentation.ui.MEDICINA_VIAL_PRIVACY_DOC_URL
+import lat.medicina.shared.presentation.ui.MEDICINA_VIAL_REPO_URL
 import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
@@ -98,7 +102,7 @@ private const val HEADER_LOGO_HEIGHT_DP = 48
 private const val FOOTER_HEIGHT_DP = 40
 private const val FOOTER_BG_ALPHA = 0.92f
 private const val FOOTER_TEXT =
-    "© 2026 CONTIGO INGENIERÍA DIGITAL 0110 C.A. · Entorno DEMO (sin validez oficial)"
+    "© 2026 CONTIGO INGENIERÍA DIGITAL 0110 C.A. · Entorno DEMO (sin validez comercial)"
 
 @Suppress("FunctionNaming")
 @Composable
@@ -394,11 +398,21 @@ private fun AppTopBar(
                     alignment = Alignment.CenterStart,
                 )
                 DemoModeBadge(isCompact = isCompact)
+                PrivacyBadge(
+                    isCompact = isCompact,
+                    onClick = { openExternalUrl(MEDICINA_VIAL_PRIVACY_DOC_URL) },
+                )
             }
-            AccountAvatarButton(
-                accountEmail = accountEmail,
-                onClick = onOpenDrawer,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GitHubRepoButton(onClick = { openExternalUrl(MEDICINA_VIAL_REPO_URL) })
+                AccountAvatarButton(
+                    accountEmail = accountEmail,
+                    onClick = onOpenDrawer,
+                )
+            }
         }
     }
 }
@@ -412,7 +426,34 @@ private fun DemoModeBadge(isCompact: Boolean) {
         border = BorderStroke(1.5.dp, HeroInk),
     ) {
         Text(
-            text = if (isCompact) "DEMO" else "DEMO · NO OFICIAL",
+            text = if (isCompact) "DEMO" else "DEMO · NO COMERCIAL",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.ExtraBold,
+            color = HeroInk,
+        )
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun PrivacyBadge(
+    isCompact: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.clickable(
+            interactionSource = null,
+            indication = null,
+            onClick = onClick,
+        ),
+        shape = RoundedCornerShape(6.dp),
+        color = HeroCream,
+        border = BorderStroke(1.5.dp, HeroInk),
+    ) {
+        Text(
+            text = if (isCompact) "PRIVACIDAD" else "PRIVACIDAD VE",
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
