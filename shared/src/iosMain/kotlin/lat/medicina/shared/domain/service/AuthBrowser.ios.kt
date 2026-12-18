@@ -26,3 +26,4 @@ actual fun pushBrowserHistoryState(route: String) = Unit
 actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
 actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Unit = {}
 actual fun readInitialVerifyToken(): String? = null
+actual fun readAuthCallbackError(): AuthCallbackError? = null

@@ -179,6 +179,8 @@ actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Un
 
 actual fun readInitialVerifyToken(): String? = null
 
+actual fun readAuthCallbackError(): AuthCallbackError? = null
+
 private fun persistAccountStore(state: AccountStoreState, activeToken: String?) {
     val editor = AndroidAuthBrowserBridge.prefsOrNull()?.edit() ?: return
     editor.putString(KEY_ACCOUNTS, authJson.encodeToString(state))

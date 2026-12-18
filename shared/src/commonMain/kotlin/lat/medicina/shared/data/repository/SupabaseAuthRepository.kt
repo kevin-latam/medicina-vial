@@ -17,10 +17,14 @@ import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.model.AuthResult
 import lat.medicina.shared.domain.model.AuthSession
 import lat.medicina.shared.domain.model.AuthUser
+import lat.medicina.shared.domain.model.ResendConfirmationResult
 import lat.medicina.shared.domain.repository.AuthRepository
 
 @Serializable
 private data class EmailRequest(val email: String, val password: String)
+
+@Serializable
+private data class ResendRequest(val type: String, val email: String)
 
 @Serializable
 private data class PkceTokenRequest(
@@ -119,6 +123,30 @@ class SupabaseAuthRepository(
         }
     }
 
+    override suspend fun resendConfirmationEmail(email: String): ResendConfirmationResult {
+        if (!isConfigured()) return ResendConfirmationResult.Failure("Supabase no está configurado")
+        return try {
+            val httpResponse = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/resend") {
+                header("apikey", config.publishableKey)
+                contentType(ContentType.Application.Json)
+                setBody(ResendRequest(type = "signup", email = email))
+            }
+            val payload = httpResponse.body<SupabaseAuthResponse>()
+            when {
+                httpResponse.status.isSuccess() -> ResendConfirmationResult.Sent
+                payload.errorCode?.startsWith("over_email_send_rate_limit") == true ->
+                    ResendConfirmationResult.RateLimited
+                else -> ResendConfirmationResult.Failure(
+                    payload.errorMessage ?: "No se pudo reenviar el correo",
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            ResendConfirmationResult.Failure(error.message ?: "No se pudo reenviar el correo")
+        }
+    }
+
     override suspend fun exchangePkceCode(authCode: String, codeVerifier: String): AuthResult = when {
         !isConfigured() -> AuthResult.Failure("Supabase no está configurado")
         authCode.isBlank() || codeVerifier.isBlank() -> AuthResult.Failure("Código PKCE inválido")
@@ -210,13 +238,16 @@ class SupabaseAuthRepository(
             ),
         )
     }
+}
 
-    private fun friendlyAuthError(response: SupabaseAuthResponse): String? = when (response.errorCode) {
-        "email_not_confirmed" -> "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada."
-        "invalid_credentials" -> "Correo o contraseña incorrectos."
-        "over_email_send_rate_limit", "over_email_send_rate" ->
-            "Demasiados correos enviados. Espera un momento e inténtalo de nuevo."
-        "email_address_invalid" -> "El correo electrónico no es válido."
-        else -> response.errorMessage
-    }
+/**
+ * Maps a Supabase `error_code` to an actionable message, falling back to the raw payload text.
+ */
+private fun friendlyAuthError(response: SupabaseAuthResponse): String? = when (response.errorCode) {
+    "email_not_confirmed" -> "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada."
+    "invalid_credentials" -> "Correo o contraseña incorrectos."
+    "over_email_send_rate_limit", "over_email_send_rate" ->
+        "Demasiados correos enviados. Espera un momento e inténtalo de nuevo."
+    "email_address_invalid" -> "El correo electrónico no es válido."
+    else -> response.errorMessage
 }

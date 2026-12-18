@@ -17,6 +17,7 @@ import lat.medicina.shared.data.repository.SupabaseAuthRepository
 import lat.medicina.shared.data.repository.SupabaseCertificateRepository
 import lat.medicina.shared.domain.model.AuthConfig
 import lat.medicina.shared.domain.model.AuthResult
+import lat.medicina.shared.domain.model.ResendConfirmationResult
 
 class SupabaseVaultAndPkceContractTest {
     @Test
@@ -185,6 +186,81 @@ class SupabaseVaultAndPkceContractTest {
             val result = repo.signInWithEmail("pending@medicina.lat", "password123")
             assertTrue(result is AuthResult.Failure)
             assertTrue(result.message.contains("confirmar"), result.message)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun resendConfirmationEmailPostsSignupTypeAndReportsSuccess() = runTest {
+        val requests = CopyOnWriteArrayList<RecordedRequest>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            requests.add(
+                RecordedRequest(
+                    path = exchange.requestURI.path,
+                    query = exchange.requestURI.query.orEmpty(),
+                    method = exchange.requestMethod,
+                    apiKey = exchange.requestHeaders.getFirst("apikey"),
+                    body = exchange.requestBody.bufferedReader().use { it.readText() },
+                ),
+            )
+            val body = """{"message_id":"msg-1"}""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.resendConfirmationEmail("pending@medicina.lat")
+            assertEquals(ResendConfirmationResult.Sent, result)
+            assertEquals("/auth/v1/resend", requests.single().path)
+            assertTrue(requests.single().body.contains(""""type":"signup""""))
+            assertTrue(requests.single().body.contains(""""email":"pending@medicina.lat""""))
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun resendConfirmationEmailReportsRateLimitDistinctly() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = """
+                {"code":429,"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(429, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            assertEquals(
+                ResendConfirmationResult.RateLimited,
+                repo.resendConfirmationEmail("pending@medicina.lat"),
+            )
         } finally {
             client.close()
             server.stop(0)

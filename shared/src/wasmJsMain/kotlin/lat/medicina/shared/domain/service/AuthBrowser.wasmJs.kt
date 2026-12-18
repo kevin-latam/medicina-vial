@@ -123,6 +123,28 @@ actual fun readAuthCallbackAccessToken(): String? {
     return localStorage.getItem("sb_access_token")
 }
 
+actual fun readAuthCallbackError(): AuthCallbackError? {
+    val hash = window.location.hash
+    val isErrorMessage = hash.startsWith("#") && hash.contains("error")
+    val params = if (isErrorMessage) {
+        hash.removePrefix("#")
+            .split("&")
+            .mapNotNull {
+                val parts = it.split("=", limit = QUERY_PAIR_LIMIT)
+                if (parts.size == QUERY_PAIR_LIMIT) parts[0] to parts[1] else null
+            }
+            .toMap()
+    } else {
+        emptyMap()
+    }
+    val code = params["error_code"]?.let(::decodeParam) ?: params["error"]?.let(::decodeParam)
+    val description = params["error_description"]?.let(::decodeParam)
+    return code?.let { resolvedCode ->
+        window.history.replaceState(null, "", window.location.pathname)
+        AuthCallbackError(code = resolvedCode, description = description)
+    }
+}
+
 actual fun saveAuthAccessToken(token: String) {
     localStorage.setItem("sb_access_token", token)
 }

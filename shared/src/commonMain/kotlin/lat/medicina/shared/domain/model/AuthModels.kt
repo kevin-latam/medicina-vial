@@ -32,6 +32,15 @@ sealed interface AuthResult {
     data class Failure(val message: String) : AuthResult
 }
 
+sealed interface ResendConfirmationResult {
+    data object Sent : ResendConfirmationResult
+
+    /** Supabase throttles confirmation emails; the user must wait before retrying. */
+    data object RateLimited : ResendConfirmationResult
+
+    data class Failure(val message: String) : ResendConfirmationResult
+}
+
 @Serializable
 data class SavedAccount(
     val userId: String,
