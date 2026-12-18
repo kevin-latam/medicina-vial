@@ -27,6 +27,12 @@ updates:
     # PRs that are permanently red and re-burns CI on every refresh. Everything that *is*
     # compatible with the current toolchain stays enabled, so the dependency-review signal the
     # GH-600 Domain 4 gate is built on is preserved.
+    # The rules below are NOT a blanket ignore. Each entry names a dependency whose published
+    # metadata declares `androidGradlePluginVersion >= 9.1` and/or requires `compileSdk >= 37`,
+    # which AGP 8.10.1 / compileSdk 36 cannot satisfy. Without them Dependabot keeps re-raising
+    # PRs that are permanently red and re-burns CI on every refresh. Everything that *is*
+    # compatible with the current toolchain stays enabled, so the dependency-review signal the
+    # GH-600 Domain 4 gate is built on is preserved.
     ignore:
       # The AGP plugins themselves. AGP 9.x hard-fails below Gradle 9.6.0 and forces
       # Kotlin 2.5.x / compileSdk >= 37, so it is tracked as a migration plan instead.
@@ -35,12 +41,45 @@ updates:
         versions: ["9.x"]
       - dependency-name: "com.android.library"
         versions: ["9.x"]
-      # JetBrains Compose Multiplatform 1.12+ pulls Jetpack Compose 1.12.x, whose AAR metadata
-      # declares minAndroidGradlePluginVersion=9.1.0 and minCompileSdk=37. CMP 1.13 additionally
-      # drops the iosX64 artifacts. CMP 1.11.x -> Jetpack Compose 1.11.0 (minCompileSdk 35,
-      # minAgp 8.6.0) is the last compatible release.
+      # Compose Multiplatform 1.12+ and Jetpack Compose 1.12+ declare
+      # androidGradlePluginVersion >= 9.1 and require compileSdk >= 37.
+      # CMP 1.13 additionally drops the iosX64 artifacts. CMP 1.11.x -> Jetpack Compose 1.11.0
+      # (minCompileSdk 35, minAgp 8.6.0) is the last compatible release.
       - dependency-name: "org.jetbrains.compose"
         versions: [">=1.12.0"]
+      - dependency-name: "org.jetbrains.compose.runtime:runtime"
+        versions: [">=1.12.0"]
+      - dependency-name: "org.jetbrains.compose.foundation:foundation"
+        versions: [">=1.12.0"]
+      - dependency-name: "org.jetbrains.compose.ui:ui"
+        versions: [">=1.12.0"]
+      - dependency-name: "org.jetbrains.compose.material3:material3"
+        versions: [">=1.12.0"]
+      - dependency-name: "org.jetbrains.compose.components:components-resources"
+        versions: [">=1.12.0"]
+      # The Jetpack Compose -android variants are what the AAR metadata check inspects.
+      - dependency-name: "androidx.compose.animation:animation-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.animation:animation-core-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.foundation:foundation-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.foundation:foundation-layout-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.ui:ui-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.ui:ui-graphics-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.ui:ui-text-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.ui:ui-tooling-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.ui:ui-tooling-data-android"
+        versions: [">=1.12.0"]
+      - dependency-name: "androidx.compose.material3:material3-android"
+        versions: [">=1.5.0"]
+      - dependency-name: "androidx.compose.material3:material3-ripple-android"
+        versions: [">=1.5.0"]
       # compose-bom first pulls Jetpack Compose 1.12 (minCompileSdk 37, minAgp 9.1.0) at
       # 2026.08.00. 2026.06.01 -> compose 1.11.4 is the last compatible BOM.
       - dependency-name: "androidx.compose:compose-bom"
