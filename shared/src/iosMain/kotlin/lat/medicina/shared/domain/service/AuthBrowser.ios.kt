@@ -14,6 +14,12 @@ actual suspend fun createPkceChallenge(): PkceChallenge? = null
 actual fun readAuthCallbackPkceCode(): PkceCallback? = null
 actual fun readAuthCallbackAccessToken(): String? = null
 actual fun saveAuthAccessToken(token: String) = Unit
+
+actual fun saveEmailConfirmationVerifier(email: String, codeVerifier: String) = Unit
+
+actual fun loadEmailConfirmationVerifiers(): List<String> = emptyList()
+
+actual fun clearEmailConfirmationVerifiers(email: String) = Unit
 actual fun clearAuthAccessToken() = Unit
 actual fun getBrowserOrigin(): String = ""
 actual fun loadAccountStore(): AccountStoreState = AccountStoreState()
@@ -26,3 +32,4 @@ actual fun pushBrowserHistoryState(route: String) = Unit
 actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
 actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Unit = {}
 actual fun readInitialVerifyToken(): String? = null
+actual fun readAuthCallbackError(): AuthCallbackError? = null

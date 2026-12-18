@@ -76,6 +76,7 @@ import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.AppDrawerActions
 import lat.medicina.shared.presentation.ui.AppDrawerSheet
 import lat.medicina.shared.presentation.ui.AuthScreen
+import lat.medicina.shared.presentation.ui.EmailConfirmationScreen
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
 import lat.medicina.shared.presentation.ui.GitHubRepoButton
@@ -161,7 +162,10 @@ private fun AppContent(
                     accessToken = authViewModel.activeAccessToken(),
                 )
             }
-            is AuthUiState.SignedOut, is AuthUiState.Error -> certificateViewModel.onClearSession()
+            is AuthUiState.SignedOut,
+            is AuthUiState.Error,
+            is AuthUiState.AwaitingEmailConfirmation,
+            -> certificateViewModel.onClearSession()
             is AuthUiState.Loading -> Unit
         }
     }
@@ -225,7 +229,7 @@ private fun AppContent(
                                 },
                                 onSignOut = {
                                     scope.launch { drawerState.close() }
-                                    authViewModel.signOutActiveAccount()
+                                    authViewModel.dismissEmailConfirmation(signOut = true)
                                     navController.popBackStack<AppDestination.Home>(inclusive = false)
                                 },
                                 onDeleteAllData = {
@@ -319,11 +323,9 @@ private fun AppContent(
                                 if (shouldShowAppFooter()) AppFooter()
                             }
                             if (showAuth) {
-                                AuthScreen(
+                                AuthOverlay(
                                     authState = authState,
-                                    onSignIn = authViewModel::signIn,
-                                    onSignUp = authViewModel::signUp,
-                                    onLaunchOAuth = authViewModel::launchOAuth,
+                                    viewModel = authViewModel,
                                     onClose = { showAuth = false },
                                 )
                             }
@@ -336,7 +338,7 @@ private fun AppContent(
                                             userId = activeUserId,
                                             accessToken = currentToken,
                                             onComplete = {
-                                                authViewModel.signOutActiveAccount()
+                                                authViewModel.dismissEmailConfirmation(signOut = true)
                                                 navController.popBackStack<AppDestination.Home>(
                                                     inclusive = false,
                                                 )
@@ -351,6 +353,32 @@ private fun AppContent(
                 }
             }
         }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun AuthOverlay(
+    authState: AuthUiState,
+    viewModel: AuthViewModel,
+    onClose: () -> Unit,
+) {
+    val confirmation = authState as? AuthUiState.AwaitingEmailConfirmation
+    if (confirmation != null) {
+        EmailConfirmationScreen(
+            state = confirmation,
+            onResend = viewModel::resendConfirmationEmail,
+            onChangeEmail = viewModel::dismissEmailConfirmation,
+            onClose = onClose,
+        )
+    } else {
+        AuthScreen(
+            authState = authState,
+            onSignIn = viewModel::signIn,
+            onSignUp = viewModel::signUp,
+            onLaunchOAuth = viewModel::launchOAuth,
+            onClose = onClose,
+        )
     }
 }
 
