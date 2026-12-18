@@ -11,6 +11,8 @@ data class PkceChallenge(
 data class PkceCallback(
     val authCode: String,
     val codeVerifier: String,
+    /** True when the verifier came from the email-confirmation store rather than an OAuth flow. */
+    val isEmailConfirmation: Boolean = false,
 )
 
 expect fun launchAuthRedirect(url: String)
@@ -34,6 +36,18 @@ expect fun readInitialVerifyToken(): String?
 
 /** Reads a Supabase confirmation-link error (`#error_code=otp_expired`) and clears it from the URL. */
 expect fun readAuthCallbackError(): AuthCallbackError?
+
+/**
+ * Persists the PKCE verifier for an email-confirmation flow so the callback can exchange the
+ * returned `?code=` for a session, even when the link is opened in a different browser tab.
+ */
+expect fun saveEmailConfirmationVerifier(email: String, codeVerifier: String)
+
+/** Every verifier still awaiting confirmation, newest first. */
+expect fun loadEmailConfirmationVerifiers(): List<String>
+
+/** Drops every stored email-confirmation verifier for [email]. */
+expect fun clearEmailConfirmationVerifiers(email: String)
 
 data class AuthCallbackError(
     val code: String,

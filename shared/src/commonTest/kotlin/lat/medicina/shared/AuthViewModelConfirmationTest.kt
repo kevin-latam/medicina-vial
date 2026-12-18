@@ -49,8 +49,16 @@ class AuthViewModelConfirmationTest {
     ) : AuthRepository {
         var resendCalls: Int = 0
         var lastResendEmail: String? = null
+        var lastSignupChallenge: String? = null
 
-        override suspend fun signUpWithEmail(email: String, password: String): AuthResult = signUpResult
+        override suspend fun signUpWithEmail(
+            email: String,
+            password: String,
+            codeChallenge: String?,
+        ): AuthResult {
+            lastSignupChallenge = codeChallenge
+            return signUpResult
+        }
 
         override suspend fun signInWithEmail(email: String, password: String): AuthResult = signInResult
 
@@ -91,6 +99,19 @@ class AuthViewModelConfirmationTest {
         assertEquals("pending@medicina.lat", state.email)
         assertTrue(!state.isResending)
         assertNull(state.resendMessage)
+    }
+
+    @Test
+    fun signUpNeverSendsABlankPkceChallenge() = runTest {
+        val repository = FakeAuthRepository()
+        val viewModel = AuthViewModel(repository)
+
+        viewModel.signUp("pending@medicina.lat", "password123")
+        advanceUntilIdle()
+
+        // A blank challenge would make GoTrue create a PKCE flow state whose verifier could
+        // never be verified, breaking the confirmation link entirely.
+        assertTrue(repository.lastSignupChallenge?.isBlank() != true)
     }
 
     @Test

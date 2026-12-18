@@ -13,7 +13,9 @@ import lat.medicina.shared.domain.model.SavedAccount
 
 private const val ACCOUNTS_KEY = "medicina_saved_accounts"
 private const val PKCE_VERIFIER_KEY = "sb_pkce_code_verifier"
+private const val EMAIL_CONFIRM_VERIFIERS_KEY = "sb_email_confirm_verifiers"
 private const val QUERY_PAIR_LIMIT = 2
+private const val MAX_EMAIL_CONFIRM_VERIFIERS = 5
 
 private external fun decodeURIComponent(encodedURI: String): String
 
@@ -77,7 +79,15 @@ actual suspend fun createPkceChallenge(): PkceChallenge? {
 
 actual fun readAuthCallbackPkceCode(): PkceCallback? {
     val search = window.location.search.removePrefix("?")
-    val verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY)?.takeIf { it.isNotBlank() }
+    // OAuth parks its verifier in sessionStorage; email confirmations may be opened in another
+    // tab, so they use the localStorage-backed store instead.
+    val sessionVerifier = sessionStorage.getItem(PKCE_VERIFIER_KEY)?.takeIf { it.isNotBlank() }
+    val emailVerifier = if (sessionVerifier == null) {
+        loadEmailConfirmationVerifiers().firstOrNull()
+    } else {
+        null
+    }
+    val verifier = sessionVerifier ?: emailVerifier
     val entries = if (search.isNotBlank() && search.contains("code=") && verifier != null) {
         search.split("&").mapNotNull { entry ->
             val parts = entry.split("=", limit = QUERY_PAIR_LIMIT)
@@ -97,7 +107,11 @@ actual fun readAuthCallbackPkceCode(): PkceCallback? {
             .joinToString("&") { (k, v) -> "$k=$v" }
         val cleanQuery = if (remainingQuery.isNotBlank()) "?$remainingQuery" else ""
         window.history.replaceState(null, "", "${window.location.pathname}$cleanQuery${window.location.hash}")
-        PkceCallback(authCode = authCode, codeVerifier = verifier)
+        PkceCallback(
+            authCode = authCode,
+            codeVerifier = verifier,
+            isEmailConfirmation = emailVerifier != null,
+        )
     } else {
         null
     }
@@ -144,6 +158,33 @@ actual fun readAuthCallbackError(): AuthCallbackError? {
         AuthCallbackError(code = resolvedCode, description = description)
     }
 }
+
+actual fun saveEmailConfirmationVerifier(email: String, codeVerifier: String) {
+    if (email.isBlank() || codeVerifier.isBlank()) return
+    val existing = readEmailConfirmVerifierMap()
+    val forEmail = existing[email].orEmpty().filterNot { it == codeVerifier }
+    val updated = existing + (email to (listOf(codeVerifier) + forEmail).take(MAX_EMAIL_CONFIRM_VERIFIERS))
+    localStorage.setItem(EMAIL_CONFIRM_VERIFIERS_KEY, Json.encodeToString(updated))
+}
+
+actual fun loadEmailConfirmationVerifiers(): List<String> =
+    readEmailConfirmVerifierMap().values.flatten()
+
+actual fun clearEmailConfirmationVerifiers(email: String) {
+    val existing = readEmailConfirmVerifierMap()
+    if (!existing.containsKey(email)) return
+    val updated = existing - email
+    if (updated.isEmpty()) {
+        localStorage.removeItem(EMAIL_CONFIRM_VERIFIERS_KEY)
+    } else {
+        localStorage.setItem(EMAIL_CONFIRM_VERIFIERS_KEY, Json.encodeToString(updated))
+    }
+}
+
+private fun readEmailConfirmVerifierMap(): Map<String, List<String>> =
+    localStorage.getItem(EMAIL_CONFIRM_VERIFIERS_KEY)
+        ?.let { runCatching { Json.decodeFromString<Map<String, List<String>>>(it) }.getOrNull() }
+        .orEmpty()
 
 actual fun saveAuthAccessToken(token: String) {
     localStorage.setItem("sb_access_token", token)

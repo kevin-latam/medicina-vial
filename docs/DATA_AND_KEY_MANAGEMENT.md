@@ -81,7 +81,7 @@ flowchart TB
 | **PII (Identity / Contact)** | Full name, Cedula, email, address, WhatsApp | `public.certificates` (`*_enc`), `public.home_exam_deliveries` (`*_enc`), client cache | Encrypted at rest with per-user AES-256 Vault DEK; legacy plaintext columns blanked/nulled; direct `SELECT` revoked from client roles; decrypted only in owner-gated views and `service_role` dispatch RPCs; Cedula masked (`V ••.•••.6789`) in `verify_certificate_pass`. |
 | **Blind Index** | Normalized Cedula lookup token | `public.certificates.cedula_blind_idx` | Deterministic `HMAC-SHA256(normalized_cedula, pepper)` using `cedula_hmac_pepper` stored in `vault.secrets`; supports `service_role` lookups without a plaintext Cedula index. |
 | **Credentials / Secrets** | `pass_token`, `pickup_code`, `pickup_hash` | `public.certificates` + encrypted client cache | `pickup_hash` stored as HMAC (`PICKUP_HMAC_SECRET`); `pickup_code` cleared after physical claim and omitted from public verification; 30-day entitlement TTL; immediately `VOID`ed on user deletion. |
-| **Session Credentials** | Google OAuth code verifier, Supabase JWT | `sessionStorage` (`sb_pkce_code_verifier`), `localStorage` (`sb_access_token`) | Authorization Code + PKCE (`code_challenge_method=s256` with back-channel token exchange) so OAuth tokens never appear in URL fragments or browser history. |
+| **Session Credentials** | OAuth / email-confirmation code verifiers, Supabase JWT | `sessionStorage` (`sb_pkce_code_verifier`), `localStorage` (`sb_email_confirm_verifiers`, `sb_access_token`) | Authorization Code + PKCE (`code_challenge_method=s256` with back-channel token exchange) for OAuth **and** email confirmation, so both flows return `?code=` instead of placing a session in the URL fragment. Stored session JWTs remain **plaintext** in `localStorage`; they are bearer credentials only and are never used to derive encryption keys (see §4.1). |
 
 ---
 
@@ -127,8 +127,12 @@ flowchart TB
   - **Fail-Closed Policy:** When `globalThis.crypto.subtle` is unavailable (such as plain HTTP non-localhost contexts), sensitive drafts remain strictly in memory and are never written unencrypted to `localStorage`.
 
 ### 5.3 PKCE Authentication Flow
-- **Implementation (`SupabaseAuthRepository`, `AuthBrowser`):** Uses Google OAuth Authorization Code + PKCE (`code_challenge_method=s256`, ephemeral `sb_pkce_code_verifier` in `sessionStorage`, and back-channel exchange).
+- **Implementation (`SupabaseAuthRepository`, `AuthBrowser`):** Uses Authorization Code + PKCE (`code_challenge_method=s256`) for both **Google OAuth** and **email confirmation**, each with a back-channel exchange against `POST /auth/v1/token?grant_type=pkce`.
+  - OAuth stores the ephemeral `sb_pkce_code_verifier` in `sessionStorage`.
+  - Email signup sends `code_challenge` so GoTrue records a PKCE `flow_state`; the returned `?code=` is redeemed with a verifier from `sb_email_confirm_verifiers`. That store lives in `localStorage` (not `sessionStorage`) because confirmation links are typically opened in a **new tab**, where `sessionStorage` is empty.
 - **Rationale:** Keeps access tokens out of URL fragments, browser history, and proxy logs.
+- **Error Callbacks:** GoTrue still reports failures (for example `#error_code=otp_expired`) in the fragment, and `readAuthCallbackError()` parses and strips them. Fragment handling is therefore required even though tokens no longer travel there.
+- **Response to a lost verifier:** GoTrue keeps at most one signup `flow_state` per user and destroys it once redeemed. Verifiers are therefore stored newest-first per address and tried until one matches, so an expired or already-used link degrades to a clear error instead of failing silently.
 
 ### 5.4 Mobile and Desktop Targets (`androidMain`, `iosMain`, `jvmMain`)
 - **Implementation:**
@@ -163,7 +167,7 @@ flowchart TB
   4. Executes **crypto-shredding** via `private.delete_user_dek(v_user_id)`, permanently deleting `user_dek_<user_id>` from `vault.secrets`. Any residual ciphertexts in database snapshots or WAL archives become permanently unrecoverable.
 - **Client-Side Behavior (`clearAllPlatformLocalData(userId)`):**
   - Clears `CertificateCache` and `TriageDraftRepository` for `userId`.
-  - **`wasmJsMain`:** Removes `medicina_triage_draft_*`, `medicina_cert_cache_*`, `medicina_saved_accounts`, `sb_access_token`, and any `userId`-suffixed keys from `localStorage`; removes `sb_pkce_code_verifier` from `sessionStorage`; calls `wipeLocalCryptoKeys()` to delete IndexedDB `medicina_crypto_v1` and reset the in-memory key handle.
+  - **`wasmJsMain`:** Removes `medicina_triage_draft_*`, `medicina_cert_cache_*`, `medicina_saved_accounts`, `sb_access_token`, `sb_email_confirm_verifiers`, and any `userId`-suffixed keys from `localStorage`; removes `sb_pkce_code_verifier` from `sessionStorage`; calls `wipeLocalCryptoKeys()` to delete IndexedDB `medicina_crypto_v1` and reset the in-memory key handle.
   - **`androidMain`:** Clears `AndroidAuthBrowserBridge` `SharedPreferences`, clears `TriageDraftRepository`, and clears `AndroidDataStoreCertificateCache`.
 
 ### 6.3 Automated Expiration and Scheduled Retention Purging

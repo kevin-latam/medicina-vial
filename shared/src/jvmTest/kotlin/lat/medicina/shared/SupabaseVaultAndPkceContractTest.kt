@@ -124,6 +124,156 @@ class SupabaseVaultAndPkceContractTest {
     }
 
     @Test
+    fun signupSendsPkceChallengeWhenProvided() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var receivedBody: String? = null
+        server.createContext("/") { exchange ->
+            receivedBody = exchange.requestBody.readBytes().decodeToString()
+            val body = """{"id":"user-pkce-1","email":"pkce@medicina.lat"}""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.signUpWithEmail("pkce@medicina.lat", "password123", "challenge-value")
+            assertTrue(result is AuthResult.ConfirmationRequired)
+            // Without these fields GoTrue emits an implicit-flow link that leaks the token
+            // through the URL fragment.
+            assertTrue(receivedBody!!.contains("\"code_challenge\":\"challenge-value\""))
+            assertTrue(receivedBody!!.contains("\"code_challenge_method\":\"s256\""))
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun signupOmitsPkceFieldsWhenNoChallenge() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var receivedBody: String? = null
+        server.createContext("/") { exchange ->
+            receivedBody = exchange.requestBody.readBytes().decodeToString()
+            val body = """{"id":"user-no-pkce","email":"nopkce@medicina.lat"}""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            repo.signUpWithEmail("nopkce@medicina.lat", "password123")
+            assertTrue(!receivedBody!!.contains("code_challenge"))
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun emailConfirmationExchangeRetriesUntilAVerifierMatches() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var attempts = 0
+        server.createContext("/auth/v1/token") { exchange ->
+            attempts++
+            val request = exchange.requestBody.readBytes().decodeToString()
+            val succeeded = request.contains("correct-verifier")
+            val body = if (succeeded) {
+                """
+                    {
+                      "access_token": "jwt-confirmed",
+                      "refresh_token": "refresh-confirmed",
+                      "user": { "id": "user-confirmed", "email": "confirm@medicina.lat" }
+                    }
+                """.trimIndent().toByteArray()
+            } else {
+                """
+                    {"code":400,"error_code":"bad_code_verifier","msg":"invalid flow state"}
+                """.trimIndent().toByteArray()
+            }
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(if (succeeded) 200 else 400, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.exchangeEmailConfirmationCode(
+                authCode = "auth-code-1",
+                codeVerifiers = listOf("stale-verifier", "correct-verifier"),
+            )
+            assertTrue(result is AuthResult.Success)
+            assertEquals("jwt-confirmed", result.session.accessToken)
+            assertEquals(2, attempts)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun emailConfirmationExchangeReportsFailureWhenNoVerifierMatches() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/auth/v1/token") { exchange ->
+            val body = """
+                {"code":400,"error_code":"bad_code_verifier","msg":"invalid flow state"}
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(400, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.exchangeEmailConfirmationCode(
+                authCode = "auth-code-2",
+                codeVerifiers = listOf("only-verifier"),
+            )
+            assertTrue(result is AuthResult.Failure)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun signupWithAutoConfirmedUserReturnsSession() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->

@@ -23,6 +23,18 @@ import lat.medicina.shared.domain.repository.AuthRepository
 @Serializable
 private data class EmailRequest(val email: String, val password: String)
 
+/**
+ * Signup payload. Sending [codeChallenge] makes GoTrue create a PKCE flow state, so the
+ * confirmation link returns `?code=` instead of putting the session token in the URL fragment.
+ */
+@Serializable
+private data class SignupRequest(
+    val email: String,
+    val password: String,
+    @SerialName("code_challenge") val codeChallenge: String? = null,
+    @SerialName("code_challenge_method") val codeChallengeMethod: String? = null,
+)
+
 @Serializable
 private data class ResendRequest(val type: String, val email: String)
 
@@ -67,6 +79,8 @@ private data class SupabaseSignupUser(
     val email: String? = null,
 )
 
+private const val PKCE_CHALLENGE_METHOD = "s256"
+
 class SupabaseAuthRepository(
     private val client: HttpClient,
     private val config: AuthConfig,
@@ -74,13 +88,25 @@ class SupabaseAuthRepository(
     override fun isConfigured(): Boolean =
         config.supabaseUrl.isNotBlank() && config.publishableKey.isNotBlank()
 
-    override suspend fun signUpWithEmail(email: String, password: String): AuthResult {
+    override suspend fun signUpWithEmail(
+        email: String,
+        password: String,
+        codeChallenge: String?,
+    ): AuthResult {
         if (!isConfigured()) return AuthResult.Failure("Supabase no está configurado")
         return safeAuthCall("No se pudo crear la cuenta") {
             val response = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/signup") {
                 header("apikey", config.publishableKey)
                 contentType(ContentType.Application.Json)
-                setBody(EmailRequest(email, password))
+                setBody(
+                    SignupRequest(
+                        email = email,
+                        password = password,
+                        codeChallenge = codeChallenge?.takeIf { it.isNotBlank() },
+                        codeChallengeMethod = PKCE_CHALLENGE_METHOD
+                            .takeIf { !codeChallenge.isNullOrBlank() },
+                    ),
+                )
             }.body<SupabaseSignupResponse>()
             val accessToken = response.accessToken
             when {

@@ -15,6 +15,8 @@ import lat.medicina.shared.domain.model.SavedAccount
 private const val AUTH_PREFS_NAME = "medicina_auth_prefs"
 private const val KEY_ACCESS_TOKEN = "sb_access_token"
 private const val KEY_PKCE_VERIFIER = "sb_pkce_code_verifier"
+private const val KEY_EMAIL_CONFIRM_VERIFIERS = "sb_email_confirm_verifiers"
+private const val MAX_EMAIL_CONFIRM_VERIFIERS = 5
 private const val KEY_ACCOUNTS = "medicina_saved_accounts"
 private const val ANDROID_REDIRECT_ORIGIN = "lat.medicina://auth/callback"
 private const val KEY_VALUE_PAIR_LIMIT = 2
@@ -39,10 +41,23 @@ object AndroidAuthBrowserBridge {
         val params = parseQueryParams(fragment.ifBlank { query })
 
         val authCode = (queryParams["code"] ?: params["code"])?.let(Uri::decode)?.takeIf { it.isNotBlank() }
-        val verifier = prefsOrNull()?.getString(KEY_PKCE_VERIFIER, null)?.takeIf { it.isNotBlank() }
+        // OAuth keeps its verifier in a single slot; email confirmations may be opened from
+        // another app instance, so they use the per-address store instead.
+        val sessionVerifier = prefsOrNull()?.getString(KEY_PKCE_VERIFIER, null)
+            ?.takeIf { it.isNotBlank() }
+        val emailVerifier = if (sessionVerifier == null) {
+            loadEmailConfirmationVerifiers().firstOrNull()
+        } else {
+            null
+        }
+        val verifier = sessionVerifier ?: emailVerifier
         if (authCode != null && verifier != null) {
             prefsOrNull()?.edit()?.remove(KEY_PKCE_VERIFIER)?.apply()
-            val callback = PkceCallback(authCode = authCode, codeVerifier = verifier)
+            val callback = PkceCallback(
+                authCode = authCode,
+                codeVerifier = verifier,
+                isEmailConfirmation = emailVerifier != null,
+            )
             pendingPkceCallback = callback
             pkceListeners.toList().forEach { listener -> listener(callback) }
             return
@@ -126,6 +141,38 @@ actual fun readAuthCallbackAccessToken(): String? {
 actual fun saveAuthAccessToken(token: String) {
     AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.putString(KEY_ACCESS_TOKEN, token)?.apply()
 }
+
+actual fun saveEmailConfirmationVerifier(email: String, codeVerifier: String) {
+    val prefs = AndroidAuthBrowserBridge.prefsOrNull() ?: return
+    if (email.isBlank() || codeVerifier.isBlank()) return
+    val existing = readEmailConfirmVerifierMap(prefs)
+    val forEmail = existing[email].orEmpty().filterNot { it == codeVerifier }
+    val updated = existing + (email to (listOf(codeVerifier) + forEmail).take(MAX_EMAIL_CONFIRM_VERIFIERS))
+    prefs.edit().putString(KEY_EMAIL_CONFIRM_VERIFIERS, Json.encodeToString(updated)).apply()
+}
+
+actual fun loadEmailConfirmationVerifiers(): List<String> {
+    val prefs = AndroidAuthBrowserBridge.prefsOrNull() ?: return emptyList()
+    return readEmailConfirmVerifierMap(prefs).values.flatten()
+}
+
+actual fun clearEmailConfirmationVerifiers(email: String) {
+    val prefs = AndroidAuthBrowserBridge.prefsOrNull() ?: return
+    val existing = readEmailConfirmVerifierMap(prefs)
+    if (!existing.containsKey(email)) return
+    val updated = existing - email
+    if (updated.isEmpty()) {
+        prefs.edit().remove(KEY_EMAIL_CONFIRM_VERIFIERS).apply()
+    } else {
+        prefs.edit().putString(KEY_EMAIL_CONFIRM_VERIFIERS, Json.encodeToString(updated)).apply()
+    }
+}
+
+private fun readEmailConfirmVerifierMap(
+    prefs: SharedPreferences,
+): Map<String, List<String>> = prefs.getString(KEY_EMAIL_CONFIRM_VERIFIERS, null)
+    ?.let { runCatching { Json.decodeFromString<Map<String, List<String>>>(it) }.getOrNull() }
+    .orEmpty()
 
 actual fun clearAuthAccessToken() {
     AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.remove(KEY_ACCESS_TOKEN)?.apply()
