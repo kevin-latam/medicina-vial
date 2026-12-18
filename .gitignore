@@ -1,37 +1,44 @@
-# .gitignore for medicina
+# .gitignore for medicina-vial
 
 # --- OS ---
 .DS_Store
 
 # --- Gradle / Build ---
 .gradle/
+.kotlin/
 **/build/
 /build/
-output.json
-
-# --- Android / Native ---
-/local.properties
-/.cxx/
-/.externalNativeBuild/
 app/build/
+local.properties
+/local.properties
+captures/
+.cxx
+/.cxx/
+.externalNativeBuild
+/.externalNativeBuild/
+*.class
+*.hprof
+*.ec
+
+# --- Android ---
 *.apk
+*.aab
+*.ap_
 *.ap_*
 *.dex
-*.class
 
-# --- Kotlin / IDE caches ---
-.kotlin/
-
-# --- Keystores / Signing ---
-*.keystore
+# --- Signing / Secrets (never commit) ---
 *.jks
+*.keystore
 keystore.properties
 signing.properties
 
 # --- IDEs / Editors ---
 .idea/
-*.iml
 .vscode/
+*.iml
+*.ipr
+*.iws
 
 # --- Node / JS ---
 node_modules/
@@ -41,47 +48,44 @@ package-lock.json
 .vercelignore
 
 # --- Test / Debug / Reports ---
-captures/
-# Android test results
-*.ec
-*.hprof
-
-# --- Misc / Temporary ---
-*.log
-*.orig
-*.bak
-*.txt
-
-# --- Project-specific ---
-/amethyst
-/pocAndroidbak*
-/test
-/ai
-/events
-/deduplication
-/state
-/nostr_TODO.md
-/nostr_reference
-*.scp
-/TODO.md
-/ref
-/reference
-/screenshots
-scp
-/temp
-/raw_assets
-*.har
-
-# --- Local env / secrets (never commit) ---
-.env
-.env.*
-*.env
-vercel.env
-!*.env.example
-# End of file
-
-
-# --- Generated Apple framework & Python bytecode ---
-iosApp/Frameworks/Shared.xcframework/
 __pycache__/
 *.pyc
+*.har
+output.json
+
+# --- Generated Apple framework ---
+iosApp/Frameworks/Shared.xcframework/
+
+# --- Local env / secrets (never commit) ---
+*.env
+.env
+.env.*
+vercel.env
+!*.env.example
+
+# --- Logs (never commit) ---
+*.log
+
+# --- Backups and scratch files ---
+*.bak
+*.orig
+*.txt
+scp
+*.scp
+
+# --- Agent working directories ---
+/ai
+/amethyst
+/deduplication
+/events
+/state
+/test
+/ref
+/reference
+/nostr_reference
+/nostr_TODO.md
+/TODO.md
+/pocAndroidbak*
+/raw_assets
+/screenshots
+/temp

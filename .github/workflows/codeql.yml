@@ -42,13 +42,28 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Warm the Gradle wrapper and dependency cache before CodeQL's autobuild runs. autobuild
+      # imports the project and executes the full `assemble` lifecycle, so it needs a resolvable
+      # Gradle distribution and a reachable plugin portal; priming them here keeps the Kotlin
+      # analysis on the same footing as ci.yml instead of intermittently failing to resolve
+      # settings.gradle.kts plugins.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Prepare Gradle wrapper
+        run: ./gradlew --version
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          # Kotlin is only analyzed when the project is built, so use autobuild (build-mode: none
-          # would silently skip every Kotlin file). Projects with a custom build can switch to
-          # `build-mode: manual` plus explicit build steps.
+          # Keep CodeQL autobuild enabled so its Kotlin analysis is not skipped. `build-mode: none`
+          # would silently skip every Kotlin file, and `build-mode: manual` with a hand-picked
+          # compile-task list was tried and reverted: it left the iOS/native sources and the test
+          # sources unanalyzed (it ran 7 compile tasks with no compileKotlinIos* and no
+          # compileTestKotlinJvm), so it reported less of the codebase than autobuild does.
           build-mode: autobuild
 
       - name: Perform CodeQL analysis
