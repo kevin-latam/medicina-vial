@@ -46,10 +46,12 @@ jobs:
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          # Kotlin is only analyzed when the project is built, so use autobuild (build-mode: none
-          # would silently skip every Kotlin file). Projects with a custom build can switch to
-          # `build-mode: manual` plus explicit build steps.
-          build-mode: autobuild
+          # This is a custom KMP build; autobuild's synthetic `clean` invocation fails while
+          # resolving the Foojay settings plugin. Compile the JVM, Android, and Wasm targets below.
+          build-mode: manual
+
+      - name: Build Kotlin targets for CodeQL
+        run: ./gradlew :shared:compileKotlinJvm :androidApp:compileDebugKotlin :composeApp:compileKotlinWasmJs --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v4
