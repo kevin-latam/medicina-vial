@@ -21,16 +21,71 @@ updates:
     #
     # Dependabot remains active for standalone Gradle libraries (Koin, Ktor, Napier, Detekt,
     # JUnit, etc.) and GitHub Actions.
+    # The rules below are NOT a blanket ignore. Each entry names a dependency whose published
+    # metadata declares `androidGradlePluginVersion >= 9.1` and/or requires `compileSdk >= 37`,
+    # which AGP 8.10.1 / compileSdk 36 cannot satisfy. Without them Dependabot keeps re-raising
+    # PRs that are permanently red and re-burns CI on every refresh. Everything that *is*
+    # compatible with the current toolchain stays enabled, so the dependency-review signal the
+    # GH-600 Domain 4 gate is built on is preserved.
     ignore:
+      # The AGP plugins themselves. AGP 9.x hard-fails below Gradle 9.6.0 and forces
+      # Kotlin 2.5.x / compileSdk >= 37, so it is tracked as a migration plan instead.
+      # See docs/plans/agp9-migration-plan.md.
       - dependency-name: "com.android.application"
+        versions: ["9.x"]
       - dependency-name: "com.android.library"
-      - dependency-name: "org.jetbrains.kotlin.*"
-      - dependency-name: "com.google.devtools.ksp"
+        versions: ["9.x"]
+      # JetBrains Compose Multiplatform 1.12+ pulls Jetpack Compose 1.12.x, whose AAR metadata
+      # declares minAndroidGradlePluginVersion=9.1.0 and minCompileSdk=37. CMP 1.13 additionally
+      # drops the iosX64 artifacts. CMP 1.11.x -> Jetpack Compose 1.11.0 (minCompileSdk 35,
+      # minAgp 8.6.0) is the last compatible release.
       - dependency-name: "org.jetbrains.compose"
-      - dependency-name: "org.jetbrains.compose.*"
-      - dependency-name: "org.jetbrains.androidx.*"
-      - dependency-name: "androidx.*"
-      - dependency-name: "org.jetbrains.kotlinx:*"
+        versions: [">=1.12.0"]
+      # compose-bom first pulls Jetpack Compose 1.12 (minCompileSdk 37, minAgp 9.1.0) at
+      # 2026.08.00. 2026.06.01 -> compose 1.11.4 is the last compatible BOM.
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">=2026.08.00"]
+      # androidx.navigation 2.10 and androidx.lifecycle 2.11 declare androidGradlePluginVersion
+      # >= 9.1 and require compileSdk >= 37.
+      - dependency-name: "androidx.navigation:navigation-compose"
+        versions: [">=2.10.0"]
+      - dependency-name: "org.jetbrains.androidx.navigation:navigation-compose"
+        versions: [">=2.10.0"]
+      - dependency-name: "androidx.lifecycle:lifecycle-runtime-compose"
+        versions: [">=2.11.0"]
+      - dependency-name: "androidx.lifecycle:lifecycle-viewmodel-compose"
+        versions: [">=2.11.0"]
+      - dependency-name: "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose"
+        versions: [">=2.11.0"]
+      - dependency-name: "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose"
+        versions: [">=2.11.0"]
+      # androidx.core 1.19 requires AGP >= 9.1 and compileSdk >= 37.
+      - dependency-name: "androidx.core:core"
+        versions: [">=1.19.0"]
+      - dependency-name: "androidx.core:core-ktx"
+        versions: [">=1.19.0"]
+      # androidx.activity 1.13 requires compileSdk >= 37.
+      - dependency-name: "androidx.activity:activity"
+        versions: [">=1.13.0"]
+      - dependency-name: "androidx.activity:activity-compose"
+        versions: [">=1.13.0"]
+      - dependency-name: "androidx.activity:activity-ktx"
+        versions: [">=1.13.0"]
+      # androidx.datastore 1.3 is pulled in by the AGP-9-gated Compose 1.13 stack.
+      - dependency-name: "androidx.datastore:datastore-preferences-core"
+        versions: [">=1.3.0"]
+      # Kotlin 2.5.0 is the AGP 9 / Gradle 9.6 floor.
+      - dependency-name: "org.jetbrains.kotlin.android"
+        versions: [">=2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.multiplatform"
+        versions: [">=2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.plugin.compose"
+        versions: [">=2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
+        versions: [">=2.5.0"]
+      # kotlinx-serialization-json 1.12+ ships klib ABI 2.4.0, above the Kotlin 2.4.x ceiling.
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization-json"
+        versions: [">=1.12.0"]
     # Batch the routine Gradle bumps into one PR; major-version bumps still get
     # their own PR because they are the ones worth reviewing individually.
     groups:
