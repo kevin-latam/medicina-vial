@@ -27,12 +27,6 @@ updates:
     # PRs that are permanently red and re-burns CI on every refresh. Everything that *is*
     # compatible with the current toolchain stays enabled, so the dependency-review signal the
     # GH-600 Domain 4 gate is built on is preserved.
-    # The rules below are NOT a blanket ignore. Each entry names a dependency whose published
-    # metadata declares `androidGradlePluginVersion >= 9.1` and/or requires `compileSdk >= 37`,
-    # which AGP 8.10.1 / compileSdk 36 cannot satisfy. Without them Dependabot keeps re-raising
-    # PRs that are permanently red and re-burns CI on every refresh. Everything that *is*
-    # compatible with the current toolchain stays enabled, so the dependency-review signal the
-    # GH-600 Domain 4 gate is built on is preserved.
     ignore:
       # The AGP plugins themselves. AGP 9.x hard-fails below Gradle 9.6.0 and forces
       # Kotlin 2.5.x / compileSdk >= 37, so it is tracked as a migration plan instead.
