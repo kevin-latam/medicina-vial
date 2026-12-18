@@ -43,6 +43,7 @@ import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateViewModel
 import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
@@ -123,7 +124,9 @@ val appModule = module {
     factory { SelectGuardrailControlUseCase() }
 
     // Presentation Layer (lifecycle-scoped via koin-compose-viewmodel)
-    viewModelOf(::AuthViewModel)
+    // The PKCE factory is bound explicitly: viewModelOf(::AuthViewModel) would resolve it as a
+    // Koin dependency and ignore its Kotlin default argument.
+    viewModel { AuthViewModel(repository = get()) }
     viewModelOf(::CertificateViewModel)
     viewModelOf(::VerifyCertificateViewModel)
 }

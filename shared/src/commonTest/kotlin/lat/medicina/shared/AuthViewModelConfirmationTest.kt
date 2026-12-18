@@ -12,6 +12,7 @@ import lat.medicina.shared.domain.model.AuthSession
 import lat.medicina.shared.domain.model.AuthUser
 import lat.medicina.shared.domain.model.ResendConfirmationResult
 import lat.medicina.shared.domain.repository.AuthRepository
+import lat.medicina.shared.domain.service.PkceChallenge
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
 import kotlin.test.AfterTest
@@ -40,6 +41,11 @@ class AuthViewModelConfirmationTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    /** Deterministic stand-in for the wasm factory, which awaits a real `crypto.subtle` promise. */
+    private val testPkce = suspend {
+        PkceChallenge(codeVerifier = "verifier-1", codeChallenge = "challenge-1")
     }
 
     private class FakeAuthRepository(
@@ -89,7 +95,7 @@ class AuthViewModelConfirmationTest {
     @Test
     fun signupNeedingConfirmationParksUiOnConfirmationScreen() = runTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signUp("pending@medicina.lat", "password123")
         advanceUntilIdle()
@@ -104,7 +110,7 @@ class AuthViewModelConfirmationTest {
     @Test
     fun signUpNeverSendsABlankPkceChallenge() = runTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signUp("pending@medicina.lat", "password123")
         advanceUntilIdle()
@@ -117,7 +123,7 @@ class AuthViewModelConfirmationTest {
     @Test
     fun resendConfirmationEmailReportsSuccessAndTargetsTheSameAddress() = runTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signUp("pending@medicina.lat", "password123")
         advanceUntilIdle()
@@ -138,7 +144,7 @@ class AuthViewModelConfirmationTest {
     @Test
     fun resendConfirmationEmailSurfacesRateLimitWithoutLeavingTheScreen() = runTest {
         val repository = FakeAuthRepository(resendResult = ResendConfirmationResult.RateLimited)
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signUp("pending@medicina.lat", "password123")
         advanceUntilIdle()
@@ -158,7 +164,7 @@ class AuthViewModelConfirmationTest {
         val repository = FakeAuthRepository(
             signInResult = AuthResult.ConfirmationRequired("pending@medicina.lat"),
         )
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signIn("pending@medicina.lat", "password123")
         advanceUntilIdle()
@@ -171,7 +177,7 @@ class AuthViewModelConfirmationTest {
     @Test
     fun dismissEmailConfirmationReturnsToSignedOut() = runTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, testPkce)
 
         viewModel.signUp("pending@medicina.lat", "password123")
         advanceUntilIdle()
