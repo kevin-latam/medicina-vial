@@ -85,6 +85,76 @@ class SupabaseVaultAndPkceContractTest {
     }
 
     @Test
+    fun signupRequiringEmailConfirmationIsReportedAsConfirmationRequired() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = """
+                {
+                  "user": {
+                    "id": "user-unconfirmed-1",
+                    "email": "pending@medicina.lat",
+                    "confirmation_sent_at": "2026-12-18T15:00:00Z"
+                  }
+                }
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.signUpWithEmail("pending@medicina.lat", "password123")
+            assertTrue(result is AuthResult.ConfirmationRequired)
+            assertEquals("pending@medicina.lat", result.email)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun passwordGrantSurfacesEmailNotConfirmedError() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/auth/v1/token") { exchange ->
+            val body = """
+                {"code":400,"error_code":"email_not_confirmed","msg":"Email not confirmed"}
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(400, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.signInWithEmail("pending@medicina.lat", "password123")
+            assertTrue(result is AuthResult.Failure)
+            assertTrue(result.message.contains("confirmar"), result.message)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun homeExamDeliveryQueriesDecryptedViewInsteadOfRawTable() = runTest {
         val paths = CopyOnWriteArrayList<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

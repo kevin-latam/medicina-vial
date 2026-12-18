@@ -25,6 +25,10 @@ enum class AuthProvider(val value: String) {
 
 sealed interface AuthResult {
     data class Success(val session: AuthSession) : AuthResult
+
+    /** Signup succeeded but Supabase requires email confirmation before signing in. */
+    data class ConfirmationRequired(val email: String) : AuthResult
+
     data class Failure(val message: String) : AuthResult
 }
 

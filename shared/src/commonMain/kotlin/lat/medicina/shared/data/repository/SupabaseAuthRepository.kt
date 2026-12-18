@@ -33,12 +33,33 @@ private data class SupabaseAuthResponse(
     val access_token: String? = null,
     val refresh_token: String? = null,
     val user: SupabaseUser? = null,
+    val code: Int? = null,
+    val error_code: String? = null,
+    val error_description: String? = null,
+    val msg: String? = null,
+) {
+    val errorMessage: String?
+        get() = error_description ?: msg
+}
+
+@Serializable
+private data class SupabaseSignupResponse(
+    val access_token: String? = null,
+    val refresh_token: String? = null,
+    val user: SupabaseSignupUser? = null,
+    val error_code: String? = null,
     val error_description: String? = null,
     val msg: String? = null,
 )
 
 @Serializable
 private data class SupabaseUser(val id: String, val email: String? = null)
+
+@Serializable
+private data class SupabaseSignupUser(
+    val id: String? = null,
+    val email: String? = null,
+)
 
 class SupabaseAuthRepository(
     private val client: HttpClient,
@@ -54,20 +75,39 @@ class SupabaseAuthRepository(
                 header("apikey", config.publishableKey)
                 contentType(ContentType.Application.Json)
                 setBody(EmailRequest(email, password))
-            }.body<SupabaseAuthResponse>()
-            toAuthResult(response)
+            }.body<SupabaseSignupResponse>()
+            when {
+                response.access_token.isNullOrBlank() && response.user != null ->
+                    AuthResult.ConfirmationRequired(response.user.email ?: email)
+                !response.access_token.isNullOrBlank() ->
+                    AuthResult.Success(
+                        AuthSession(
+                            accessToken = response.access_token,
+                            refreshToken = response.refresh_token.orEmpty(),
+                            user = response.user?.let { AuthUser(it.id.orEmpty(), it.email) },
+                        ),
+                    )
+                else -> AuthResult.Failure(
+                    response.error_description ?: response.msg ?: "Supabase rechazó la solicitud",
+                )
+            }
         }
     }
 
     override suspend fun signInWithEmail(email: String, password: String): AuthResult {
         if (!isConfigured()) return AuthResult.Failure("Supabase no está configurado")
         return safeAuthCall("No se pudo iniciar sesión") {
-            val response = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/token?grant_type=password") {
+            val httpResponse = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/token?grant_type=password") {
                 header("apikey", config.publishableKey)
                 contentType(ContentType.Application.Json)
                 setBody(EmailRequest(email, password))
-            }.body<SupabaseAuthResponse>()
-            toAuthResult(response)
+            }
+            val payload = httpResponse.body<SupabaseAuthResponse>()
+            if (!httpResponse.status.isSuccess()) {
+                AuthResult.Failure(friendlyAuthError(payload) ?: "No se pudo iniciar sesión")
+            } else {
+                toAuthResult(payload)
+            }
         }
     }
 
@@ -83,7 +123,7 @@ class SupabaseAuthRepository(
             val payload = httpResponse.body<SupabaseAuthResponse>()
             if (!httpResponse.status.isSuccess()) {
                 AuthResult.Failure(
-                    payload.error_description ?: payload.msg ?: "No se pudo validar el código PKCE",
+                    payload.errorMessage ?: "No se pudo validar el código PKCE",
                 )
             } else {
                 toAuthResult(payload)
@@ -150,7 +190,9 @@ class SupabaseAuthRepository(
         val accessToken = response.access_token
         val user = response.user
         if (accessToken.isNullOrBlank()) {
-            return AuthResult.Failure(response.error_description ?: response.msg ?: "Supabase rechazó la solicitud")
+            return AuthResult.Failure(
+                friendlyAuthError(response) ?: "Supabase rechazó la solicitud",
+            )
         }
         return AuthResult.Success(
             AuthSession(
@@ -159,5 +201,14 @@ class SupabaseAuthRepository(
                 user = user?.let { AuthUser(it.id, it.email) },
             ),
         )
+    }
+
+    private fun friendlyAuthError(response: SupabaseAuthResponse): String? = when (response.error_code) {
+        "email_not_confirmed" -> "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada."
+        "invalid_credentials" -> "Correo o contraseña incorrectos."
+        "over_email_send_rate_limit", "over_email_send_rate" ->
+            "Demasiados correos enviados. Espera un momento e inténtalo de nuevo."
+        "email_address_invalid" -> "El correo electrónico no es válido."
+        else -> response.errorMessage
     }
 }

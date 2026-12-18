@@ -72,7 +72,9 @@ class AuthViewModel(
                         _uiState.update { AuthUiState.Loading }
                         when (val result = repository.getUser(activeAccount.accessToken)) {
                             is AuthResult.Success -> persistSignedInSession(result.session)
-                            is AuthResult.Failure -> {
+                            is AuthResult.ConfirmationRequired,
+                            is AuthResult.Failure,
+                            -> {
                                 signOutActiveAccount()
                                 _uiState.update { AuthUiState.SignedOut }
                             }
@@ -96,6 +98,10 @@ class AuthViewModel(
             _uiState.update { AuthUiState.Loading }
             when (val result = fetchSession()) {
                 is AuthResult.Success -> persistSignedInSession(result.session)
+                is AuthResult.ConfirmationRequired -> {
+                    clearAuthAccessToken()
+                    _uiState.update { AuthUiState.Error("Debes confirmar tu correo antes de iniciar sesión.") }
+                }
                 is AuthResult.Failure -> {
                     clearAuthAccessToken()
                     _uiState.update { AuthUiState.Error(result.message) }
@@ -109,6 +115,11 @@ class AuthViewModel(
             _uiState.update { AuthUiState.Loading }
             when (val result = repository.signUpWithEmail(email, password)) {
                 is AuthResult.Success -> persistSignedInSession(result.session)
+                is AuthResult.ConfirmationRequired -> _uiState.update {
+                    AuthUiState.Error(
+                        "Cuenta creada. Confirma tu correo (${result.email}) antes de iniciar sesión.",
+                    )
+                }
                 is AuthResult.Failure -> _uiState.update { AuthUiState.Error(result.message) }
             }
         }
@@ -119,6 +130,9 @@ class AuthViewModel(
             _uiState.update { AuthUiState.Loading }
             when (val result = repository.signInWithEmail(email, password)) {
                 is AuthResult.Success -> persistSignedInSession(result.session)
+                is AuthResult.ConfirmationRequired -> _uiState.update {
+                    AuthUiState.Error("Debes confirmar tu correo antes de iniciar sesión.")
+                }
                 is AuthResult.Failure -> _uiState.update { AuthUiState.Error(result.message) }
             }
         }
@@ -145,7 +159,9 @@ class AuthViewModel(
             _uiState.update { AuthUiState.Loading }
             when (val result = repository.getUser(account.accessToken)) {
                 is AuthResult.Success -> persistSignedInSession(result.session)
-                is AuthResult.Failure -> _uiState.update { AuthUiState.Error(result.message) }
+                is AuthResult.ConfirmationRequired,
+                is AuthResult.Failure,
+                -> _uiState.update { AuthUiState.Error("No se pudo cambiar de cuenta.") }
             }
         }
     }

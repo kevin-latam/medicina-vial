@@ -59,11 +59,14 @@ val appModule = module {
         AuthConfig(
             supabaseUrl = getProperty(
                 "SUPABASE_URL",
-                "https://wmntfmblhajxjaopniyz.supabase.co"
+                getProperty("NEXT_PUBLIC_SUPABASE_URL", "https://wmntfmblhajxjaopniyz.supabase.co"),
             ),
             publishableKey = getProperty(
                 "SUPABASE_PUBLISHABLE_KEY",
-                "sb_publishable_8sys7TstpLWdZ0rBV4-wTA_HlnKudWe"
+                getProperty(
+                    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+                    "sb_publishable_8sys7TstpLWdZ0rBV4-wTA_HlnKudWe",
+                ),
             )
         )
     }
