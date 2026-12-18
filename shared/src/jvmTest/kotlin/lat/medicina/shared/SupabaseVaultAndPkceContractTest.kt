@@ -88,13 +88,13 @@ class SupabaseVaultAndPkceContractTest {
     fun signupRequiringEmailConfirmationIsReportedAsConfirmationRequired() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
+            // Supabase returns the created user at the top level, with no access token,
+            // when the project requires email confirmation.
             val body = """
                 {
-                  "user": {
-                    "id": "user-unconfirmed-1",
-                    "email": "pending@medicina.lat",
-                    "confirmation_sent_at": "2026-12-18T15:00:00Z"
-                  }
+                  "id": "user-unconfirmed-1",
+                  "email": "pending@medicina.lat",
+                  "confirmation_sent_at": "2026-12-18T15:00:00Z"
                 }
             """.trimIndent().toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
@@ -116,6 +116,43 @@ class SupabaseVaultAndPkceContractTest {
             val result = repo.signUpWithEmail("pending@medicina.lat", "password123")
             assertTrue(result is AuthResult.ConfirmationRequired)
             assertEquals("pending@medicina.lat", result.email)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun signupWithAutoConfirmedUserReturnsSession() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = """
+                {
+                  "access_token": "jwt-signup-token",
+                  "refresh_token": "refresh-signup-token",
+                  "user": { "id": "user-confirmed-1", "email": "auto@medicina.lat" }
+                }
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            val result = repo.signUpWithEmail("auto@medicina.lat", "password123")
+            assertTrue(result is AuthResult.Success)
+            assertEquals("jwt-signup-token", result.session.accessToken)
+            assertEquals("user-confirmed-1", result.session.user?.id)
         } finally {
             client.close()
             server.stop(0)

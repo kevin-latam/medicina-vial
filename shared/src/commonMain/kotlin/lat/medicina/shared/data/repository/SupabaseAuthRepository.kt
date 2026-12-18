@@ -47,6 +47,8 @@ private data class SupabaseSignupResponse(
     val access_token: String? = null,
     val refresh_token: String? = null,
     val user: SupabaseSignupUser? = null,
+    val id: String? = null,
+    val email: String? = null,
     val error_code: String? = null,
     val error_description: String? = null,
     val msg: String? = null,
@@ -76,17 +78,23 @@ class SupabaseAuthRepository(
                 contentType(ContentType.Application.Json)
                 setBody(EmailRequest(email, password))
             }.body<SupabaseSignupResponse>()
+            val accessToken = response.access_token
             when {
-                response.access_token.isNullOrBlank() && response.user != null ->
-                    AuthResult.ConfirmationRequired(response.user.email ?: email)
-                !response.access_token.isNullOrBlank() ->
+                // Supabase returns the created user at the top level (no access token) when the
+                // project requires email confirmation.
+                accessToken.isNullOrBlank() && !response.id.isNullOrBlank() ->
+                    AuthResult.ConfirmationRequired(response.email ?: email)
+                !accessToken.isNullOrBlank() -> {
+                    val signedUpUser = response.user
+                        ?: response.id?.let { SupabaseSignupUser(id = it, email = response.email) }
                     AuthResult.Success(
                         AuthSession(
-                            accessToken = response.access_token,
+                            accessToken = accessToken,
                             refreshToken = response.refresh_token.orEmpty(),
-                            user = response.user?.let { AuthUser(it.id.orEmpty(), it.email) },
+                            user = signedUpUser?.let { AuthUser(it.id.orEmpty(), it.email) },
                         ),
                     )
+                }
                 else -> AuthResult.Failure(
                     response.error_description ?: response.msg ?: "Supabase rechazó la solicitud",
                 )
