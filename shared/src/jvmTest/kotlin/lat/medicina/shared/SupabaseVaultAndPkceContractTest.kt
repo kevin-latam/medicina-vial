@@ -418,6 +418,42 @@ class SupabaseVaultAndPkceContractTest {
     }
 
     @Test
+    fun resendConfirmationEmailReportsRateLimitWhenGoTrueAnswersWithHttp200() = runTest {
+        // GoTrue reports the email-send throttle in the response body and still answers 200.
+        // Trusting the status alone told the user the mail was on its way when nothing had
+        // been sent, so the body has to be inspected even on a successful status.
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = """
+                {"code":0,"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repo = SupabaseAuthRepository(
+                client = client,
+                config = AuthConfig(
+                    supabaseUrl = "http://127.0.0.1:${server.address.port}",
+                    publishableKey = "test-key",
+                ),
+            )
+            assertEquals(
+                ResendConfirmationResult.RateLimited,
+                repo.resendConfirmationEmail("pending@medicina.lat"),
+            )
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun homeExamDeliveryQueriesDecryptedViewInsteadOfRawTable() = runTest {
         val paths = CopyOnWriteArrayList<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

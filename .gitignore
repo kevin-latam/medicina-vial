@@ -65,6 +65,8 @@ vercel.env
 
 # --- Logs (never commit) ---
 *.log
+# Supabase / Vercel log exports (may contain user identifiers and tokens)
+supabase_logs.json
 
 # --- Backups and scratch files ---
 *.bak
