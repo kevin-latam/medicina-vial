@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -64,7 +66,9 @@ fun EmailConfirmationScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -93,33 +97,40 @@ fun EmailConfirmationScreen(
 @Suppress("FunctionNaming")
 @Composable
 private fun ConfirmationHeader(email: String) {
-    Text(
-        text = "Confirma tu correo",
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.ExtraBold,
-        color = HeroInk,
-        textAlign = TextAlign.Center,
-    )
-    Text(
-        text = "Enviamos un enlace de confirmación a",
-        style = MaterialTheme.typography.bodyMedium,
-        color = HeroInk,
-        textAlign = TextAlign.Center,
-    )
-    Text(
-        text = email,
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.Bold,
-        color = HeroInk,
-        textAlign = TextAlign.Center,
-    )
-    Text(
-        text = "Ábrelo para activar tu cuenta e iniciar sesión. Si no lo ves, revisa " +
-            "la carpeta de spam. El enlace caduca, pero puedes pedir otro.",
-        style = MaterialTheme.typography.bodySmall,
-        color = HeroInk,
-        textAlign = TextAlign.Center,
-    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "Confirma tu correo",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = HeroInk,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = "Si tu registro requiere confirmación, recibirás un enlace en",
+            style = MaterialTheme.typography.bodyMedium,
+            color = HeroInk,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = email,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+            color = HeroInk,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = "Abre el enlace para activar tu cuenta. Si no llega, revisa el correo y la carpeta " +
+                "de spam. Si ya tienes cuenta, inicia sesión; si la creaste con GitHub o Google, " +
+                "usa ese mismo proveedor. Volver a registrarte no añade una contraseña.",
+            style = MaterialTheme.typography.bodySmall,
+            color = HeroInk,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Suppress("FunctionNaming")

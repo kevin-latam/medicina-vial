@@ -105,7 +105,7 @@ class SupabaseAuthRepository(
     ): AuthResult {
         if (!isConfigured()) return AuthResult.Failure("Supabase no está configurado")
         return safeAuthCall("No se pudo crear la cuenta") {
-            val response = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/signup") {
+            val httpResponse = client.post("${config.supabaseUrl.trimEnd('/')}/auth/v1/signup") {
                 header("apikey", config.publishableKey)
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -117,28 +117,8 @@ class SupabaseAuthRepository(
                             .takeIf { !codeChallenge.isNullOrBlank() },
                     ),
                 )
-            }.body<SupabaseSignupResponse>()
-            val accessToken = response.accessToken
-            when {
-                // Supabase returns the created user at the top level (no access token) when the
-                // project requires email confirmation.
-                accessToken.isNullOrBlank() && !response.id.isNullOrBlank() ->
-                    AuthResult.ConfirmationRequired(response.email ?: email)
-                !accessToken.isNullOrBlank() -> {
-                    val signedUpUser = response.user
-                        ?: response.id?.let { SupabaseSignupUser(id = it, email = response.email) }
-                    AuthResult.Success(
-                        AuthSession(
-                            accessToken = accessToken,
-                            refreshToken = response.refreshToken.orEmpty(),
-                            user = signedUpUser?.let { AuthUser(it.id.orEmpty(), it.email) },
-                        ),
-                    )
-                }
-                else -> AuthResult.Failure(
-                    response.errorDescription ?: response.msg ?: "Supabase rechazó la solicitud",
-                )
             }
+            toSignupResult(httpResponse.status.isSuccess(), httpResponse.body<SupabaseSignupResponse>(), email)
         }
     }
 
@@ -274,6 +254,37 @@ class SupabaseAuthRepository(
                 accessToken = accessToken,
                 refreshToken = response.refreshToken.orEmpty(),
                 user = user?.let { AuthUser(it.id, it.email) },
+            ),
+        )
+    }
+}
+
+private fun toSignupResult(
+    isSuccess: Boolean,
+    response: SupabaseSignupResponse,
+    requestedEmail: String,
+): AuthResult {
+    val failure = AuthResult.Failure(
+        response.errorDescription ?: response.msg ?: "Supabase rechazó la solicitud",
+    )
+    if (!isSuccess || response.errorCode != null) return failure
+    val accessToken = response.accessToken
+    val signedUpUser = response.user
+        ?: response.id?.let { SupabaseSignupUser(id = it, email = response.email) }
+    // Supabase returns the created user at the top level (no access token) when the
+    // project requires email confirmation.
+    return if (accessToken.isNullOrBlank()) {
+        if (!signedUpUser?.id.isNullOrBlank()) {
+            AuthResult.ConfirmationRequired(signedUpUser.email ?: requestedEmail)
+        } else {
+            failure
+        }
+    } else {
+        AuthResult.Success(
+            AuthSession(
+                accessToken = accessToken,
+                refreshToken = response.refreshToken.orEmpty(),
+                user = signedUpUser?.let { AuthUser(it.id.orEmpty(), it.email) },
             ),
         )
     }

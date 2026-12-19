@@ -179,7 +179,8 @@ class AuthViewModel(
                     isResending = false,
                     resendMessage = when (result) {
                         ResendConfirmationResult.Sent ->
-                            "Correo reenviado. Revisa tu bandeja de entrada."
+                            "Reenvío solicitado. Si tu cuenta necesita confirmación, recibirás un correo. " +
+                                "Si te registraste con GitHub o Google, inicia sesión con ese proveedor."
                         ResendConfirmationResult.RateLimited ->
                             "Ya enviamos un correo hace poco. Espera un minuto antes de reintentar."
                         is ResendConfirmationResult.Failure -> result.message

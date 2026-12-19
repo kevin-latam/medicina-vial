@@ -136,7 +136,8 @@ class AuthViewModelConfirmationTest {
         assertEquals("pending@medicina.lat", repository.lastResendEmail)
         assertTrue(!state.isResending)
         assertTrue(
-            state.resendMessage?.contains("reenviado") == true,
+            state.resendMessage?.contains("Reenvío solicitado") == true &&
+                state.resendMessage.contains("GitHub o Google"),
             "expected a success message, was: ${state.resendMessage}",
         )
     }
