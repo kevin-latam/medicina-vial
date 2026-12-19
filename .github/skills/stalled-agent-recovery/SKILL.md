@@ -27,7 +27,7 @@ control**; the ladder stops before anything that would bypass a review or check.
   test failures (`build-and-test-wasm` in `deploy-vercel.yml`).
 - Session/CLI logs (`~/.copilot/session-state/`, `~/.copilot/logs/`).
 - "Expected — Waiting for status to be reported" means the required check was never created: fix the
-  workflow that should report it (`build`, `build-and-test-wasm`, or `quality-gate / quality-gate`),
+  workflow that should report it (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`, or `ios-compile`),
   not the ruleset.
 
 ## 3. Escalate correctly

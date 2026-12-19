@@ -34,7 +34,9 @@
 2. **Add Android Lint & Android unit tests to CI (`.github/workflows/ci.yml`):**
    - Run `./gradlew :androidApp:lintDebug :androidApp:testDebugUnitTest` in the `build` job so `lint { abortOnError = true }` in `androidApp/build.gradle.kts` is enforced on every PR.
 3. **Add iOS compilation check (`.github/workflows/ci.yml`):**
-   - Add an `ios-compile` job on `macos-latest` triggered on `push` or `workflow_dispatch` running `./gradlew :shared:compileKotlinIosSimulatorArm64`.
+   - Add an `ios-compile` job running `./gradlew :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64`.
+     *Delivered on `ubuntu-latest` on every PR (see `docs/ruleset.md`); Kotlin/Native cross-compiles the
+     Apple targets from Linux, so the original `macos-latest` + `push`-only design was unnecessary.*
 4. **Expand quality-gate lint command (`.github/workflows/ci.yml`):**
    - Update `medicina_lint` to `./gradlew :shared:detekt :androidApp:detekt :composeApp:detekt --no-daemon --max-workers=2`.
 

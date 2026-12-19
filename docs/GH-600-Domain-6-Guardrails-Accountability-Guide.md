@@ -18,7 +18,7 @@ Each layer answers exactly one question:
 | Tool lists | What can it touch at all? | `tools:` frontmatter in `.github/agents/*.agent.md` |
 | Hooks | Can this one action be intercepted? | `.github/hooks/*.json` + `EvaluatePreToolUseUseCase` |
 | Workflows | Did the change pass validation? | `ci.yml`, `deploy-vercel.yml`, `quality-gate.yml`, `codeql.yml`, `orchestration.yml` |
-| Rulesets | May it reach `master`? | `docs/ruleset.json` (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`, admin/maintain/write bypass) |
+| Rulesets | May it reach `master`? | `docs/ruleset.json` (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`, `ios-compile`, admin/maintain/write bypass) |
 | Audit logs | Who did what, when? | PR timeline, workflow logs, audit-log events |
 
 **Policy vs guidance:** instructions *guide*, tool lists *limit*, hooks *intercept*, workflows
@@ -51,7 +51,8 @@ at.
 
 - Issues define work · branches isolate · PRs review · checks validate.
 - **Ruleset:** `docs/ruleset.json` requires `build`, `build-and-test-wasm` (the Vercel Wasm app
-  gate in `deploy-vercel.yml`), and `quality-gate / quality-gate`, 1 approving review, stale
+  gate in `deploy-vercel.yml`), `quality-gate / quality-gate`, and `ios-compile` (the Kotlin/Native
+  Apple-target compile), 1 approving review, stale
   dismissal, last-push approval, review-thread resolution, and grants bypass to the **admin,
   maintain, and write** repository roles (`RepositoryRole` ids `5`, `2`, `4` — i.e. admins and
   collaborators).
@@ -156,7 +157,7 @@ medicina-vial/
 ├── docs/
 │   ├── plans/gh-600-domain-6-plan.md
 │   ├── GH-600-Domain-6-Guardrails-Accountability-Guide.md   # this guide
-│   ├── ruleset.json                           # enforcing layer (build, build-and-test-wasm, quality-gate)
+│   ├── ruleset.json                           # enforcing layer (build, build-and-test-wasm, quality-gate, ios-compile)
 │   └── ruleset.md                             # control inventory + platform checklist
 └── shared/src/
     ├── commonMain/kotlin/lat/medicina/shared/domain/model/GuardrailModels.kt

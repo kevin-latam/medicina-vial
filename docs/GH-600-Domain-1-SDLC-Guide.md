@@ -138,8 +138,9 @@ When bootstrapping Domain 1 in any repository, establish this uniform layout:
   Validation Evidence on every PR.
 * **CI:** `.github/workflows/ci.yml` uses least-privilege `contents: read` and
   `concurrency: cancel-in-progress: true`.
-* **Status Check Gates:** `build` (JVM/Android) and `build-and-test-wasm` (web target) —
-  both enforced by `docs/ruleset.json`.
+* **Status Check Gates:** `build` (JVM/Android), `build-and-test-wasm` (web target),
+  `quality-gate / quality-gate`, and `ios-compile` (Kotlin/Native Apple targets) — all enforced by
+  `docs/ruleset.json`.
 
 ---
 
@@ -228,6 +229,7 @@ Copy and paste the `.github/pull_request_template.md` content into the PR descri
    - Restrict deletions
    - Block force pushes
    - Require a pull request before merging (1 review, dismiss stale approvals, require last push approval)
-   - Require status checks to pass (`build` and `build-and-test-wasm` here;
+   - Require status checks to pass (`build`, `build-and-test-wasm`, `quality-gate / quality-gate`,
+     and `ios-compile` here;
      `validate-chilldkg` if applying this to `bip-frost-dkg`)
 6. Save changes.

@@ -5,7 +5,7 @@ applyTo: "{.github/hooks/**,.github/workflows/**,scripts/pre_tool_policy.py,shar
 
 - **Layer the controls; never trust one.** Instructions guide, tool lists limit, hooks intercept,
   workflows validate, rulesets enforce, audit logs record. This repository's ruleset enforces
-  `build`, `build-and-test-wasm` (Vercel Wasm gate), and `quality-gate / quality-gate`, with bypass
+  `build`, `build-and-test-wasm` (Vercel Wasm gate), `quality-gate / quality-gate`, and `ios-compile`, with bypass
   limited to the RepositoryRole ids for admin (`5`), maintain (`2`), and write (`4`) — do not weaken
   it to unblock a PR.
 - **Hooks fail open — the ruleset is the hard control.** A `preToolUse` hook that errors or returns
