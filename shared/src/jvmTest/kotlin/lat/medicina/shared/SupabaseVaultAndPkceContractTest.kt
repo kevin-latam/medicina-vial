@@ -504,6 +504,60 @@ class SupabaseVaultAndPkceContractTest {
         }
     }
 
+    @Test
+    fun signupAcceptsNestedUserWithoutSession() = runTest {
+        val result = signupResponse(
+            """{"user":{"id":"user-nested","email":"person_under@yahoo.com"},"session":null}""",
+        )
+        assertTrue(result is AuthResult.ConfirmationRequired)
+        assertEquals("person_under@yahoo.com", result.email)
+    }
+
+    @Test
+    fun signupRejectsErrorsEvenWhenAUserIdOrTokenIsPresent() = runTest {
+        for (status in listOf(200, 500)) {
+            val result = signupResponse(
+                """{"id":"user-1","access_token":"invalid-token","error_code":"unexpected_failure","msg":"Error sending confirmation email"}""",
+                status,
+            )
+            assertTrue(result is AuthResult.Failure)
+            assertEquals("Error sending confirmation email", result.message)
+        }
+    }
+
+    @Test
+    fun signupRejectsHttpFailureEvenWithoutAnErrorCode() = runTest {
+        val result = signupResponse(
+            """{"id":"user-1","msg":"Error sending confirmation email"}""",
+            500,
+        )
+        assertTrue(result is AuthResult.Failure)
+        assertEquals("Error sending confirmation email", result.message)
+    }
+
+    private suspend fun signupResponse(body: String, status: Int = 200): AuthResult {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val response = body.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        return try {
+            SupabaseAuthRepository(
+                client,
+                AuthConfig("http://127.0.0.1:${server.address.port}", "test-key"),
+            ).signUpWithEmail("person_under@yahoo.com", "password123")
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
     private data class RecordedRequest(
         val path: String,
         val query: String,
