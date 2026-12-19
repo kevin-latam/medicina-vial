@@ -16,8 +16,13 @@ POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="..."
 POSTGRES_DATABASE="postgres"
 SUPABASE_ACCESS_TOKEN="sbp_..."      # Account PAT (https://supabase.com/dashboard/account/tokens) — for Edge Function deploys & secrets
-RESEND_API_KEY="re_..."              # Resend sending key for medicina.lat
+RESEND_API_KEY="re_..."              # Resend sending key (send-only is enough for SMTP + HTTP)
 ```
+
+The Resend key must belong to the account that owns the **verified sending domain**
+`mail.medicina.lat`. The apex `medicina.lat` is *not* in Resend on purpose: its MX points at
+`privateemail.com` for receiving, and adding it to Resend would create a second SPF record and
+hurt deliverability. Sending and receiving therefore use different domains.
 
 ---
 
@@ -90,6 +95,62 @@ source .env && curl --fail-with-body -sS -X POST \
   -H "Content-Type: application/json" \
   -d '[{"name":"RESEND_FROM","value":"Medicina Vial <no-reply@mail.medicina.lat>"}]'
 ```
+
+---
+
+## 4b. Auth Confirmation Email (GoTrue SMTP → Resend)
+
+Registration confirmation mail is sent by **GoTrue**, not by the Edge Function. GoTrue has its
+own mailer, and left on Supabase's built-in provider it is not a production mail service: it
+allows only **2 emails per hour** (`rate_limit_email_sent = 2`) and only delivers to project
+team members, so a confirmation sent to a real user is silently dropped.
+
+GoTrue is therefore configured to use **Resend over SMTP**, which is the same provider the Edge
+Function already uses for certificate mail. One key, one domain, one provider.
+
+| Setting | Value |
+|---|---|
+| `smtp_host` | `smtp.resend.com` |
+| `smtp_port` | `587` |
+| `smtp_user` | `resend` |
+| `smtp_pass` | value of `RESEND_API_KEY` |
+| `smtp_admin_email` | `no-reply@mail.medicina.lat` |
+| `smtp_sender_name` | `Medicina Vial` |
+| `mailer_autoconfirm` | `false` (confirmation is required) |
+| `rate_limit_email_sent` | `30` |
+
+```bash
+# Inspect
+curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+  "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth" \
+  | python3 -c 'import json,sys; c=json.load(sys.stdin); print(c["smtp_host"], c["smtp_port"], c["smtp_admin_email"], c["rate_limit_email_sent"])'
+
+# Apply
+curl -s -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"smtp_host\":\"smtp.resend.com\",\"smtp_port\":\"587\",\"smtp_user\":\"resend\",\"smtp_pass\":\"$RESEND_API_KEY\",\"smtp_admin_email\":\"no-reply@mail.medicina.lat\",\"smtp_sender_name\":\"Medicina Vial\",\"mailer_autoconfirm\":false,\"rate_limit_email_sent\":30}" \
+  "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth"
+```
+
+Two traps, both hit while setting this up:
+
+- **`smtp_admin_email` must be on a verified Resend domain.** Using `soporte@medicina.lat` fails
+  with `550 The medicina.lat domain is not verified`, which GoTrue surfaces as an opaque
+  `500 Error sending confirmation email`. `no-reply@mail.medicina.lat` is on the verified domain.
+- **`smtp_port` is a string and `smtp_max_frequency` is a number.** The API rejects the opposite
+  types with `Invalid input: expected string, received number`.
+
+**`mailer_autoconfirm = false` requires working SMTP.** With it on and no mailer, signup is
+accepted, the confirmation mail is never delivered, and the user is stranded on the confirmation
+screen. Verify with a real signup before shipping:
+
+```bash
+curl -s -X POST "$SUPABASE_URL/auth/v1/signup" \
+  -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" \
+  -d '{"email":"<throwaway>@example.com","password":"..."}'
+```
+
+Then confirm `auth.users.confirmation_sent_at` is set for that user and delete the probe.
 
 ---
 
