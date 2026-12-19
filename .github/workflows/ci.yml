@@ -67,8 +67,13 @@ jobs:
 
   ios-compile:
     name: ios-compile
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
+    # Kotlin/Native ships the Apple platform klibs inside the kotlin-native-prebuilt-linux
+    # distribution, so iOS compilation runs on ubuntu. The previous macos-latest runner was a
+    # duplicate of the `build` job (which already compiles these targets) and was the only job
+    # subject to macOS runner-queue starvation, which cancelled it mid-queue with no runner
+    # ever assigned. Compiling both the device and simulator targets here keeps the iOS
+    # signal explicit and reported on every pull request.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -83,8 +88,8 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Compile Shared iOS Target
-        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+      - name: Compile Shared iOS Targets
+        run: ./gradlew :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64 --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
 
   quality-gate:
     name: quality-gate
