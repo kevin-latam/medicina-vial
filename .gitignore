@@ -53,6 +53,9 @@ __pycache__/
 *.har
 output.json
 
+# Google Play Console Data safety exports
+/data_safety_export*.csv
+
 # --- Generated Apple framework ---
 iosApp/Frameworks/Shared.xcframework/
 
