@@ -6,10 +6,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import lat.medicina.shared.data.readPrivateJson
+import lat.medicina.shared.data.writePrivateJson
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.repository.CertificateCache
 import okio.Path.Companion.toPath
@@ -41,13 +41,9 @@ class AndroidDataStoreCertificateCache(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun getCached(userId: String): CertificateEntitlement? {
-        val store = AndroidCertificateCacheHolder.currentStore()
-        return if (store == null) {
-            fallback.getCached(userId)
-        } else {
-            val raw = store.data.map { prefs -> prefs[keyFor(userId)] }.firstOrNull()
-            raw?.let { runCatching { json.decodeFromString<CertificateEntitlement>(it) }.getOrNull() }
-        }
+        val raw = AndroidCertificateCacheHolder.currentStore()?.readPrivateJson(keyFor(userId))
+            ?: return fallback.getCached(userId)
+        return runCatching { json.decodeFromString<CertificateEntitlement>(raw) }.getOrNull()
     }
 
     override suspend fun save(userId: String, entitlement: CertificateEntitlement) {
@@ -57,15 +53,13 @@ class AndroidDataStoreCertificateCache(
             return
         }
         val encoded = json.encodeToString(entitlement)
-        store.edit { prefs -> prefs[keyFor(userId)] = encoded }
+        if (store.writePrivateJson(keyFor(userId), encoded)) fallback.clear(userId)
+        else fallback.save(userId, entitlement)
     }
 
     override suspend fun clear(userId: String) {
-        val store = AndroidCertificateCacheHolder.currentStore()
-        if (store == null) {
-            fallback.clear(userId)
-            return
-        }
+        fallback.clear(userId)
+        val store = AndroidCertificateCacheHolder.currentStore() ?: return
         store.edit { prefs -> prefs.remove(keyFor(userId)) }
     }
 

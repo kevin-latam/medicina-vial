@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import lat.medicina.shared.domain.service.openExternalUrl
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
@@ -119,6 +120,10 @@ fun IntroScreen(
                 ctaLabel = "60 segundos",
                 shimmerPosition = shimmerPosition,
                 onClick = onPrimaryAction,
+            )
+            GitHubRepoButton(
+                onClick = { openExternalUrl(MEDICINA_VIAL_REPO_URL) },
+                modifier = Modifier.padding(vertical = 20.dp),
             )
         }
     }
@@ -243,4 +248,3 @@ private fun HeroCtaBadge(
         )
     }
 }
-

@@ -26,16 +26,12 @@ class DeleteUserDataUseCase(
         userId: String?,
         accessToken: String?,
     ): Result<Unit> {
-        val remoteResult = if (!accessToken.isNullOrBlank()) {
-            repository.deleteAllUserData(accessToken)
-        } else {
-            Result.success(Unit)
+        if (userId.isNullOrBlank() || accessToken.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("Inicia sesión antes de eliminar tus datos."))
         }
-        return remoteResult.onSuccess {
-            if (!userId.isNullOrBlank()) {
-                cache.clear(userId)
-                triageDraftRepository.clear(userId)
-            }
+        return repository.deleteAllUserData(accessToken).onSuccess {
+            cache.clear(userId)
+            triageDraftRepository.clear(userId)
             clearAllPlatformLocalData(userId)
         }
     }

@@ -76,13 +76,11 @@ import lat.medicina.shared.presentation.ui.AccountAvatarButton
 import lat.medicina.shared.presentation.ui.AppDrawerActions
 import lat.medicina.shared.presentation.ui.AppDrawerSheet
 import lat.medicina.shared.presentation.ui.AuthScreen
-import lat.medicina.shared.presentation.ui.EmailConfirmationScreen
+import lat.medicina.shared.presentation.ui.AuthActions
 import lat.medicina.shared.presentation.ui.CertificateFlowActions
 import lat.medicina.shared.presentation.ui.CertificateFlowScreen
-import lat.medicina.shared.presentation.ui.GitHubRepoButton
 import lat.medicina.shared.presentation.ui.IntroScreen
 import lat.medicina.shared.presentation.ui.MEDICINA_VIAL_PRIVACY_DOC_URL
-import lat.medicina.shared.presentation.ui.MEDICINA_VIAL_REPO_URL
 import lat.medicina.shared.presentation.ui.VerifyCertificateScreen
 import lat.medicina.shared.presentation.ui.theme.AppTheme
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
@@ -92,7 +90,6 @@ import lat.medicina.shared.presentation.ui.theme.StampRed
 import lat.medicina.shared.resources.Res
 import lat.medicina.shared.resources.medicina_logo
 import org.jetbrains.compose.resources.painterResource
-import org.koin.compose.KoinContext
 import org.koin.compose.viewmodel.koinViewModel
 
 private const val MAX_CONTENT_WIDTH_DP = 1680
@@ -108,9 +105,7 @@ private const val FOOTER_TEXT =
 @Suppress("FunctionNaming")
 @Composable
 fun App(modifier: Modifier = Modifier) {
-    KoinContext {
-        AppContent(modifier = modifier)
-    }
+    AppContent(modifier = modifier)
 }
 
 @Suppress("LongMethod", "FunctionNaming")
@@ -122,6 +117,7 @@ private fun AppContent(
     verifyViewModel: VerifyCertificateViewModel = koinViewModel(),
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+    val session by authViewModel.session.collectAsStateWithLifecycle()
     val accountStore by authViewModel.accountStore.collectAsStateWithLifecycle()
     val certificateState by certificateViewModel.uiState.collectAsStateWithLifecycle()
     val verifyState by verifyViewModel.uiState.collectAsStateWithLifecycle()
@@ -138,10 +134,13 @@ private fun AppContent(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showAuth by remember { mutableStateOf(false) }
-    var showDeleteAllConfirmation by remember { mutableStateOf(false) }
-
-    val activeUserId = accountStore.activeUserId
-        ?: (authState as? AuthUiState.SignedIn)?.session?.user?.id
+    val activeUserId = session?.user?.id
+    val token = session?.accessToken
+    var showDeleteAllConfirmation by remember(activeUserId) { mutableStateOf(false) }
+    val closeAuth: () -> Unit = {
+        showAuth = false
+        if (authState !is AuthUiState.AwaitingEmailConfirmation) authViewModel.returnToForm()
+    }
 
     LaunchedEffect(certificateViewModel) {
         certificateViewModel.effects.collect { effect ->
@@ -153,25 +152,14 @@ private fun AppContent(
             }
         }
     }
-    LaunchedEffect(authState) {
-        when (authState) {
-            is AuthUiState.SignedIn -> {
-                showAuth = false
-                certificateViewModel.onLoadEntitlement(
-                    userId = activeUserId,
-                    accessToken = authViewModel.activeAccessToken(),
-                )
-            }
-            is AuthUiState.SignedOut,
-            is AuthUiState.Error,
-            is AuthUiState.AwaitingEmailConfirmation,
-            -> certificateViewModel.onClearSession()
-            is AuthUiState.Loading -> Unit
-        }
+    LaunchedEffect(activeUserId) {
+        certificateViewModel.onClearSession()
+        if (activeUserId != null) certificateViewModel.onLoadEntitlement(activeUserId, token)
     }
-    DisposableEffect(showAuth, navController) {
+    LaunchedEffect(authState) { showAuth = authState.dialogVisible(showAuth) }
+    DisposableEffect(showAuth, authState, navController) {
         val removeListener = addBrowserPopStateListener {
-            if (showAuth) showAuth = false else navController.popBackStack()
+            if (showAuth) closeAuth() else navController.popBackStack()
         }
         onDispose(removeListener)
     }
@@ -192,7 +180,7 @@ private fun AppContent(
         } else {
             certificateViewModel.onOpenCertificateList(
                 userId = activeUserId,
-                accessToken = authViewModel.activeAccessToken(),
+                accessToken = token,
             )
             navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
             pushBrowserHistoryState(AppDestination.Certificate.browserPath())
@@ -229,7 +217,7 @@ private fun AppContent(
                                 },
                                 onSignOut = {
                                     scope.launch { drawerState.close() }
-                                    authViewModel.dismissEmailConfirmation(signOut = true)
+                                    authViewModel.signOut()
                                     navController.popBackStack<AppDestination.Home>(inclusive = false)
                                 },
                                 onDeleteAllData = {
@@ -249,17 +237,13 @@ private fun AppContent(
                     ) { paddingValues ->
                         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
                             Column(modifier = Modifier.fillMaxSize().background(BabyBlue)) {
-                                val activeAccountEmail = accountStore.accounts
-                                    .find { it.userId == accountStore.activeUserId }
-                                    ?.email
                                 AppTopBar(
-                                    accountEmail = activeAccountEmail,
+                                    accountEmail = session?.user?.email,
                                     onLogoClick = {
                                         navController.popBackStack<AppDestination.Home>(inclusive = false)
                                     },
                                     onOpenDrawer = { scope.launch { drawerState.open() } },
                                 )
-                                val token = authViewModel.activeAccessToken()
                                 AppMainNavHost(
                                     navController = navController,
                                     startDestination = startDestination,
@@ -323,22 +307,27 @@ private fun AppContent(
                                 if (shouldShowAppFooter()) AppFooter()
                             }
                             if (showAuth) {
-                                AuthOverlay(
+                                AuthScreen(
                                     authState = authState,
-                                    viewModel = authViewModel,
-                                    onClose = { showAuth = false },
+                                    actions = AuthActions(
+                                        onSignIn = authViewModel::signIn,
+                                        onSignUp = authViewModel::signUp,
+                                        onLaunchOAuth = authViewModel::launchOAuth,
+                                        onResend = authViewModel::resendConfirmationEmail,
+                                        onReturn = authViewModel::returnToForm,
+                                    ),
+                                    onClose = closeAuth,
                                 )
                             }
                             if (showDeleteAllConfirmation) {
-                                val currentToken = authViewModel.activeAccessToken()
                                 DeleteConfirmationDialog(
                                     onConfirm = {
                                         showDeleteAllConfirmation = false
                                         certificateViewModel.onDeleteAllUserData(
                                             userId = activeUserId,
-                                            accessToken = currentToken,
+                                            accessToken = token,
                                             onComplete = {
-                                                authViewModel.dismissEmailConfirmation(signOut = true)
+                                                authViewModel.signOut()
                                                 navController.popBackStack<AppDestination.Home>(
                                                     inclusive = false,
                                                 )
@@ -356,30 +345,10 @@ private fun AppContent(
     }
 }
 
-@Suppress("FunctionNaming")
-@Composable
-private fun AuthOverlay(
-    authState: AuthUiState,
-    viewModel: AuthViewModel,
-    onClose: () -> Unit,
-) {
-    val confirmation = authState as? AuthUiState.AwaitingEmailConfirmation
-    if (confirmation != null) {
-        EmailConfirmationScreen(
-            state = confirmation,
-            onResend = viewModel::resendConfirmationEmail,
-            onChangeEmail = viewModel::dismissEmailConfirmation,
-            onClose = onClose,
-        )
-    } else {
-        AuthScreen(
-            authState = authState,
-            onSignIn = viewModel::signIn,
-            onSignUp = viewModel::signUp,
-            onLaunchOAuth = viewModel::launchOAuth,
-            onClose = onClose,
-        )
-    }
+private fun AuthUiState.dialogVisible(current: Boolean) = when (this) {
+    AuthUiState.SignedIn -> false
+    is AuthUiState.Error, is AuthUiState.AwaitingEmailConfirmation -> true
+    else -> current
 }
 
 @Suppress("FunctionNaming")
@@ -431,16 +400,7 @@ private fun AppTopBar(
                     onClick = { openExternalUrl(MEDICINA_VIAL_PRIVACY_DOC_URL) },
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GitHubRepoButton(onClick = { openExternalUrl(MEDICINA_VIAL_REPO_URL) })
-                AccountAvatarButton(
-                    accountEmail = accountEmail,
-                    onClick = onOpenDrawer,
-                )
-            }
+            AccountAvatarButton(accountEmail = accountEmail, onClick = onOpenDrawer)
         }
     }
 }

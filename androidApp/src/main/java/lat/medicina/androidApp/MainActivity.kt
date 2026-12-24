@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-        AndroidAuthBrowserBridge.handleCallbackUri(intent?.dataString)
+        if (savedInstanceState == null) AndroidAuthBrowserBridge.handleCallbackUri(intent?.dataString)
 
         setContent {
             Box(modifier = Modifier.fillMaxSize()) {

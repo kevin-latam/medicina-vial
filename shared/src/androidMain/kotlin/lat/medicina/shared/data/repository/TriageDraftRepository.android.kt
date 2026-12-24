@@ -6,10 +6,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import lat.medicina.shared.data.readPrivateJson
+import lat.medicina.shared.data.writePrivateJson
 import lat.medicina.shared.domain.model.TriageDraft
 import lat.medicina.shared.domain.repository.TriageDraftRepository
 import okio.Path.Companion.toPath
@@ -53,9 +53,9 @@ class AndroidDataStoreTriageDraftRepository(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun load(userId: String): TriageDraft? {
-        val store = AndroidTriageDraftStoreHolder.currentStore() ?: return fallback.load(userId)
-        val raw = store.data.map { prefs -> prefs[keyFor(userId)] }.firstOrNull()
-        return raw?.let { runCatching { json.decodeFromString<TriageDraft>(it) }.getOrNull() }
+        val raw = AndroidTriageDraftStoreHolder.currentStore()?.readPrivateJson(keyFor(userId))
+            ?: return fallback.load(userId)
+        return runCatching { json.decodeFromString<TriageDraft>(raw) }.getOrNull()
     }
 
     override suspend fun save(userId: String, draft: TriageDraft) {
@@ -65,15 +65,13 @@ class AndroidDataStoreTriageDraftRepository(
             return
         }
         val encoded = json.encodeToString(draft)
-        store.edit { prefs -> prefs[keyFor(userId)] = encoded }
+        if (store.writePrivateJson(keyFor(userId), encoded)) fallback.clear(userId)
+        else fallback.save(userId, draft)
     }
 
     override suspend fun clear(userId: String) {
-        val store = AndroidTriageDraftStoreHolder.currentStore()
-        if (store == null) {
-            fallback.clear(userId)
-            return
-        }
+        fallback.clear(userId)
+        val store = AndroidTriageDraftStoreHolder.currentStore() ?: return
         store.edit { prefs -> prefs.remove(keyFor(userId)) }
     }
 

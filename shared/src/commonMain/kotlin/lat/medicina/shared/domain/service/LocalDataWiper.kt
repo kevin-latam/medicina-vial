@@ -1,7 +1,7 @@
 package lat.medicina.shared.domain.service
 
 /**
- * Erases all locally persisted drafts, certificate caches, auth tokens, and local encryption keys
- * belonging to the user on this device.
+ * Removes this user's sign-in data after the repositories clear their draft and certificate.
+ * Other accounts may still depend on device-wide encryption keys.
  */
 expect suspend fun clearAllPlatformLocalData(userId: String?)

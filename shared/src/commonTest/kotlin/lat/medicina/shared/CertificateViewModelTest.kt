@@ -21,6 +21,7 @@ import lat.medicina.shared.domain.model.AstigmatismAnswer
 import lat.medicina.shared.domain.model.CertificateStatus
 import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.model.TriageRequest
+import lat.medicina.shared.domain.model.TriageDraft
 import lat.medicina.shared.domain.service.DateTimeProvider
 import lat.medicina.shared.domain.usecase.DeleteUserDataUseCase
 import lat.medicina.shared.domain.usecase.LoadCertificateUseCase
@@ -243,6 +244,32 @@ class CertificateViewModelTest {
             resumed.uiState.value.acuityReadings[DEFAULT_ACUITY_LINES.first().id],
         )
         assertEquals(AstigmatismAnswer.SHARP, resumed.uiState.value.astigmatismAnswer)
+    }
+
+    @Test
+    fun queuedRestoreCannotRepopulateTheFormAfterSignOut() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        drafts.save("previous", TriageDraft(fullName = "Previous holder"))
+        val vm = buildViewModel(drafts = drafts)
+        vm.onStartNewCertificate("previous")
+        vm.onClearSession()
+        advanceUntilIdle()
+        assertEquals("", vm.uiState.value.fullNameInput)
+        vm.fillIdentity()
+        advanceUntilIdle()
+        assertEquals("Previous holder", drafts.load("previous")?.fullName)
+    }
+
+    @Test
+    fun deletionWithoutVerifiedSessionDoesNotReportSuccessOrRemoveDrafts() = runTest(testDispatcher) {
+        val drafts = InMemoryTriageDraftRepository()
+        drafts.save("user-1", TriageDraft(fullName = "Holder"))
+        val vm = buildViewModel(drafts = drafts)
+        var completed = false
+        vm.onDeleteAllUserData("user-1", null) { completed = true }
+        advanceUntilIdle()
+        assertTrue(!completed)
+        assertEquals("Holder", drafts.load("user-1")?.fullName)
     }
 
     @Test

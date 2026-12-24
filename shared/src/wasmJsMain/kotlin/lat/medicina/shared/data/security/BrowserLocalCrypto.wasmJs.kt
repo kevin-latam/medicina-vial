@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package lat.medicina.shared.data.security
 
 import kotlinx.coroutines.CancellationException

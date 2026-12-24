@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package lat.medicina.shared.domain.service
 
 import kotlin.coroutines.cancellation.CancellationException
@@ -8,10 +10,16 @@ import kotlinx.browser.window
 import kotlinx.coroutines.await
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import lat.medicina.shared.data.security.ENCRYPTED_PAYLOAD_PREFIX
+import lat.medicina.shared.data.security.decryptLocalPayload
+import lat.medicina.shared.data.security.encryptLocalPayload
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
+import org.w3c.dom.StorageEvent
+import org.w3c.dom.events.Event
 
 private const val ACCOUNTS_KEY = "medicina_saved_accounts"
+private const val ACCESS_TOKEN_KEY = "sb_access_token"
 private const val PKCE_VERIFIER_KEY = "sb_pkce_code_verifier"
 private const val EMAIL_CONFIRM_VERIFIERS_KEY = "sb_email_confirm_verifiers"
 private const val QUERY_PAIR_LIMIT = 2
@@ -50,8 +58,11 @@ private fun jsGeneratePkcePair(): Promise<JsString> = js(
     })()""",
 )
 
-actual fun launchAuthRedirect(url: String) {
-    window.location.href = url
+actual fun launchAuthRedirect(url: String): Boolean {
+    if (!url.startsWith("https://") && !Regex("^http://(localhost|127\\.0\\.0\\.1)(:\\d+)?/").containsMatchIn(url)) {
+        return false
+    }
+    return runCatching { window.location.href = url }.isSuccess
 }
 
 actual fun openExternalUrl(url: String) {
@@ -129,15 +140,20 @@ actual fun readAuthCallbackAccessToken(): String? {
             .toMap()
         val accessToken = params["access_token"]?.let(::decodeParam)
         if (!accessToken.isNullOrBlank()) {
-            saveAuthAccessToken(accessToken)
             window.history.replaceState(null, "", window.location.pathname)
             return accessToken
         }
     }
-    return localStorage.getItem("sb_access_token")
+    // Older installs kept a second plaintext copy. Never publish a callback before validation.
+    return localStorage.getItem(ACCESS_TOKEN_KEY).also { clearAuthAccessToken() }
 }
 
 actual fun readAuthCallbackError(): AuthCallbackError? {
+    // readAuthCallbackPkceCode already consumed any code redeemable in this browser.
+    if (window.location.search.removePrefix("?").split('&').any { it.startsWith("code=") }) {
+        window.history.replaceState(null, "", window.location.pathname)
+        return AuthCallbackError("missing_verifier", null)
+    }
     val hash = window.location.hash
     val isErrorMessage = hash.startsWith("#") && hash.contains("error")
     val params = if (isErrorMessage) {
@@ -186,49 +202,49 @@ private fun readEmailConfirmVerifierMap(): Map<String, List<String>> =
         ?.let { runCatching { Json.decodeFromString<Map<String, List<String>>>(it) }.getOrNull() }
         .orEmpty()
 
-actual fun saveAuthAccessToken(token: String) {
-    localStorage.setItem("sb_access_token", token)
-}
-
-actual fun clearAuthAccessToken() {
-    localStorage.removeItem("sb_access_token")
+private fun clearAuthAccessToken() {
+    localStorage.removeItem(ACCESS_TOKEN_KEY)
 }
 
 actual fun getBrowserOrigin(): String = window.location.origin
 
-actual fun loadAccountStore(): AccountStoreState {
-    val raw = localStorage.getItem(ACCOUNTS_KEY) ?: return AccountStoreState()
-    return runCatching { Json.decodeFromString<AccountStoreState>(raw) }.getOrDefault(AccountStoreState())
+private var memoryAccounts = AccountStoreState()
+
+private suspend fun decodeAccounts(raw: String?): AccountStoreState {
+    if (raw == null) return memoryAccounts
+    val decoded = if (raw.startsWith(ENCRYPTED_PAYLOAD_PREFIX)) decryptLocalPayload(raw, ACCOUNTS_KEY) else raw
+    return decoded?.let { runCatching { Json.decodeFromString<AccountStoreState>(it) }.getOrNull() }
+        ?: AccountStoreState()
 }
 
-actual fun saveAccountSession(account: SavedAccount): AccountStoreState {
-    val current = loadAccountStore()
-    val updatedList = current.accounts.filterNot { it.userId == account.userId } + account
-    val nextState = AccountStoreState(activeUserId = account.userId, accounts = updatedList)
-    localStorage.setItem(ACCOUNTS_KEY, Json.encodeToString(nextState))
-    localStorage.setItem("sb_access_token", account.accessToken)
-    return nextState
+actual suspend fun loadAccountStore(): AccountStoreState = updateAccounts { it }
+
+actual suspend fun saveAccountSession(account: SavedAccount): AccountStoreState = updateAccounts { current ->
+    AccountStoreState(account.userId, current.accounts.filterNot { it.userId == account.userId } + account)
 }
 
-actual fun switchActiveAccount(userId: String): AccountStoreState {
-    val current = loadAccountStore()
-    val account = current.accounts.find { it.userId == userId }
-    val nextState = current.copy(activeUserId = account?.userId)
-    localStorage.setItem(ACCOUNTS_KEY, Json.encodeToString(nextState))
-    account?.let { localStorage.setItem("sb_access_token", it.accessToken) }
-    return nextState
-}
+actual suspend fun removeSavedAccount(userId: String): AccountStoreState =
+    updateAccounts { it.withoutUser(userId) }
 
-actual fun signOutActiveAccount(): AccountStoreState {
-    val current = loadAccountStore()
-    val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
-    val nextState = AccountStoreState(
-        activeUserId = null,
-        accounts = remaining,
-    )
-    localStorage.setItem(ACCOUNTS_KEY, Json.encodeToString(nextState))
-    localStorage.removeItem("sb_access_token")
-    return nextState
+// WebCrypto suspends. Re-read if another tab changed the store before this write could commit.
+private suspend fun updateAccounts(change: (AccountStoreState) -> AccountStoreState): AccountStoreState {
+    do {
+        val raw = localStorage.getItem(ACCOUNTS_KEY)
+        val current = decodeAccounts(raw)
+        val next = change(current)
+        val write = next != current || raw?.startsWith("{") == true
+        val payload = if (write && next.accounts.isNotEmpty()) {
+            encryptLocalPayload(Json.encodeToString(next), ACCOUNTS_KEY)
+        } else null
+        if (localStorage.getItem(ACCOUNTS_KEY) != raw) continue
+        if (write) {
+            memoryAccounts = if (payload == null) next else AccountStoreState()
+            if (payload == null) localStorage.removeItem(ACCOUNTS_KEY)
+            else localStorage.setItem(ACCOUNTS_KEY, payload)
+            clearAuthAccessToken()
+        }
+        return next
+    } while (true)
 }
 
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit {
@@ -241,7 +257,19 @@ actual fun pushBrowserHistoryState(route: String) {
     window.history.pushState(null, "", "#$route")
 }
 
-actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit = {}
+actual fun addAuthCallbackListener(
+    onAccountsChanged: () -> Unit,
+    onError: (AuthCallbackError) -> Unit,
+    onToken: (String) -> Unit,
+): () -> Unit {
+    val listener: (Event) -> Unit = { event ->
+        if (event is StorageEvent && event.storageArea == localStorage) {
+            if (event.key == ACCOUNTS_KEY || event.key == null) onAccountsChanged()
+        }
+    }
+    window.addEventListener("storage", listener)
+    return { window.removeEventListener("storage", listener) }
+}
 
 actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Unit = {}
 
