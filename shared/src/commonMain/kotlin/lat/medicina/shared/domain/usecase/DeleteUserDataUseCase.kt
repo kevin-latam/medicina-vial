@@ -29,7 +29,7 @@ class DeleteUserDataUseCase(
         if (userId.isNullOrBlank() || accessToken.isNullOrBlank()) {
             return Result.failure(IllegalStateException("Inicia sesión antes de eliminar tus datos."))
         }
-        return repository.deleteAllUserData(accessToken).onSuccess {
+        return repository.deleteAccount(userId, accessToken).onSuccess {
             cache.clear(userId)
             triageDraftRepository.clear(userId)
             clearAllPlatformLocalData(userId)

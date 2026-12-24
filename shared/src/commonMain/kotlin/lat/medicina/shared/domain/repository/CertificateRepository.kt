@@ -53,7 +53,8 @@ interface UserDataErasureRepository {
         certId: String? = null,
     ): Result<Boolean> = Result.success(false)
 
-    suspend fun deleteAllUserData(
+    suspend fun deleteAccount(
+        userId: String,
         accessToken: String,
-    ): Result<Unit> = Result.success(Unit)
+    ): Result<Unit> = Result.failure(UnsupportedOperationException())
 }

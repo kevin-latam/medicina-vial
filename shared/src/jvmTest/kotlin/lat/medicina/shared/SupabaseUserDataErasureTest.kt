@@ -31,7 +31,11 @@ class SupabaseUserDataErasureTest {
             )
             requests.add(request)
             val status = if (request.authorization == "Bearer denied") 403 else 200
-            val body = """{"deleted":true,"cert_id":"selected"}""".toByteArray()
+            val body = if (request.path == "/rest/v1/rpc/delete_my_account") {
+                "true".toByteArray()
+            } else {
+                """{"deleted":true,"cert_id":"selected"}""".toByteArray()
+            }
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -46,21 +50,24 @@ class SupabaseUserDataErasureTest {
                 config = AuthConfig("http://127.0.0.1:${server.address.port}", "test-key"),
             )
             assertTrue(repository.deleteUserCertificate("token", "selected").getOrThrow())
-            repository.deleteAllUserData("token").getOrThrow()
+            repository.deleteAccount("user-1", "token").getOrThrow()
             assertTrue(repository.deleteUserCertificate("denied", "selected").isFailure)
+            assertTrue(repository.deleteAccount("user-1", "denied").isFailure)
 
             assertEquals(
                 listOf(
                     "/rest/v1/rpc/delete_user_certificate",
-                    "/rest/v1/rpc/delete_all_user_data",
+                    "/rest/v1/rpc/delete_my_account",
                     "/rest/v1/rpc/delete_user_certificate",
+                    "/rest/v1/rpc/delete_my_account",
                 ),
                 requests.map { it.path },
             )
             assertTrue(requests.all { it.method == "POST" && it.apiKey == "test-key" })
             assertEquals("Bearer token", requests[0].authorization)
             assertEquals("""{"p_cert_id":"selected"}""", requests[0].body)
-            assertEquals("{}", requests[1].body)
+            assertEquals("""{"p_confirm_user_id":"user-1"}""", requests[1].body)
+            assertEquals("Bearer token", requests[1].authorization)
         } finally {
             client.close()
             server.stop(0)
