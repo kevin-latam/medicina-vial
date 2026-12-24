@@ -322,17 +322,31 @@ private fun AppContent(
                                 )
                             }
                             if (showDeleteAllConfirmation) {
+                                val deletingUserId = activeUserId
                                 DeleteConfirmationDialog(
+                                    email = session?.user?.email.orEmpty(),
+                                    busy = certificateState.isDeletingData,
                                     onConfirm = {
-                                        showDeleteAllConfirmation = false
                                         certificateViewModel.onDeleteAllUserData(
-                                            userId = activeUserId,
+                                            userId = deletingUserId,
                                             accessToken = token,
+                                            onFailure = {
+                                                showDeleteAllConfirmation = false
+                                            },
                                             onComplete = {
-                                                authViewModel.signOut()
-                                                navController.popBackStack<AppDestination.Home>(
-                                                    inclusive = false,
-                                                )
+                                                showDeleteAllConfirmation = false
+                                                // Sign out only if the deleted account is still
+                                                // the active session; a different account signed
+                                                // in meanwhile must not be signed out.
+                                                if (authViewModel.session.value?.user?.id ==
+                                                    deletingUserId
+                                                ) {
+                                                    authViewModel.signOut()
+                                                    navController
+                                                        .popBackStack<AppDestination.Home>(
+                                                            inclusive = false,
+                                                        )
+                                                }
                                             },
                                         )
                                     },
@@ -456,38 +470,41 @@ private fun PrivacyBadge(
 @Suppress("FunctionNaming")
 @Composable
 private fun DeleteConfirmationDialog(
+    email: String,
+    busy: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         containerColor = HeroCream,
         titleContentColor = HeroInk,
         textContentColor = HeroInk,
         title = {
             Text(
-                text = "¿Eliminar todos tus datos?",
+                text = "¿Eliminar tu cuenta y tus datos?",
                 fontWeight = FontWeight.Bold,
             )
         },
         text = {
             Text(
-                text = "Se eliminarán todos tus certificados, evaluaciones médicas, envíos a " +
-                    "domicilio, borradores cifrados y credenciales locales en este navegador. " +
-                    "Esta acción no se puede deshacer.",
+                text = "Se eliminarán definitivamente tu cuenta de Medicina Vial ($email), " +
+                    "certificados, evaluaciones, entregas y borradores de este dispositivo. " +
+                    "No se eliminará tu cuenta de Google. Esta acción no se puede deshacer.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                enabled = !busy,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StampRed,
                     contentColor = HeroCream,
                 ),
             ) {
                 Text(
-                    text = "Sí, eliminar todo",
+                    text = if (busy) "Eliminando…" else "Eliminar cuenta y datos",
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -495,6 +512,7 @@ private fun DeleteConfirmationDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
+                enabled = !busy,
                 border = BorderStroke(1.dp, HeroInk),
             ) {
                 Text("Cancelar", color = HeroInk)

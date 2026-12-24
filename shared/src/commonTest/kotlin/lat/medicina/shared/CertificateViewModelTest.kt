@@ -585,4 +585,31 @@ class CertificateViewModelTest {
         assertNull(drafts.load("user-del-2"))
         assertTrue(repo.findAllForCurrentUser("token-del-2").getOrThrow().isEmpty())
     }
+
+    @Test
+    fun deleteAccountFailurePreservesCacheAndSkipsCompletion() = runTest(testDispatcher) {
+        val repo = MockCertificateRepository(dateTimeProvider = fixedClock, simulatedPaymentDelayMs = 0L)
+        val cache = InMemoryCertificateCache()
+        val drafts = InMemoryTriageDraftRepository()
+        val vm = buildViewModel(repo = repo, cache = cache, drafts = drafts)
+
+        vm.advanceToPayment(userId = "user-fail", accessToken = "token-fail")
+        vm.onSubmitTriage(userId = "user-fail", accessToken = "token-fail")
+        advanceUntilIdle()
+        val certId = requireNotNull(vm.uiState.value.activeCertId)
+
+        repo.deleteAccountOverride = Result.failure(IllegalStateException("HTTP 403"))
+        var completed = false
+        vm.onDeleteAllUserData(
+            userId = "user-fail",
+            accessToken = "token-fail",
+            onComplete = { completed = true },
+        )
+        advanceUntilIdle()
+
+        assertTrue(!completed)
+        assertTrue(!vm.uiState.value.isDeletingData)
+        assertEquals(certId, cache.getCached("user-fail")?.certId)
+        assertTrue(repo.findAllForCurrentUser("token-fail").getOrThrow().isNotEmpty())
+    }
 }

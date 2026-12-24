@@ -583,12 +583,14 @@ class CertificateViewModel(
     fun onDeleteAllUserData(
         userId: String?,
         accessToken: String?,
+        onFailure: () -> Unit = {},
         onComplete: () -> Unit = {},
     ) {
+        if (_uiState.value.isDeletingData) return
+        _uiState.update { it.copy(isDeletingData = true) }
         paymentJob?.cancel()
         draftJob?.cancel()
         viewModelScope.launch {
-            _uiState.update { it.copy(isDeletingData = true) }
             deleteUserDataUseCase.deleteAllData(
                 userId = userId,
                 accessToken = accessToken,
@@ -597,14 +599,16 @@ class CertificateViewModel(
                     onClearSession()
                     onComplete()
                     _effects.tryEmit(
-                        CertificateEffect.ShowSnackbar("Todos tus datos fueron eliminados"),
+                        CertificateEffect.ShowSnackbar("Cuenta y datos eliminados"),
                     )
                 },
-                onFailure = { error ->
+                onFailure = {
                     _uiState.update { it.copy(isDeletingData = false) }
+                    onFailure()
                     _effects.tryEmit(
                         CertificateEffect.ShowSnackbar(
-                            error.message ?: "No se pudieron eliminar tus datos",
+                            "No se pudieron eliminar tu cuenta y tus datos. " +
+                                "Cierra sesión, vuelve a entrar y reinténtalo.",
                         ),
                     )
                 },

@@ -308,7 +308,7 @@ private fun DrawerPrivacySection(
             border = BorderStroke(1.dp, StampRed),
         ) {
             Text(
-                text = "Eliminar todos mis datos",
+                text = "Eliminar mis datos",
                 color = StampRed,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,

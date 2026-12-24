@@ -237,20 +237,18 @@ private class SupabaseUserDataErasureRepository(
         response.body<DeleteCertificateRpcResponseDto>().deleted
     }
 
-    override suspend fun deleteAllUserData(
+    override suspend fun deleteAccount(
+        userId: String,
         accessToken: String,
     ): Result<Unit> = safeSuspend {
-        val response = client.post("$baseUrl/rest/v1/rpc/delete_all_user_data") {
+        require(userId.isNotBlank() && accessToken.isNotBlank())
+        val response = client.post("$baseUrl/rest/v1/rpc/delete_my_account") {
             header("apikey", config.publishableKey)
             header("Authorization", "Bearer $accessToken")
             contentType(ContentType.Application.Json)
-            setBody(emptyMap<String, String>())
+            setBody(mapOf("p_confirm_user_id" to userId))
         }
-        requireHttpSuccess(
-            isSuccess = response.status.isSuccess(),
-            statusCode = response.status.value,
-            fallbackMessage = "No se pudieron eliminar tus datos.",
-        )
+        check(response.status.isSuccess() && response.body<Boolean>())
     }
 }
 

@@ -267,7 +267,11 @@ class MockCertificateRepository(
         return Result.success(target != null)
     }
 
-    override suspend fun deleteAllUserData(accessToken: String): Result<Unit> {
+    /** When non-null, [deleteAccount] returns this instead of wiping rows (failure-path tests). */
+    var deleteAccountOverride: Result<Unit>? = null
+
+    override suspend fun deleteAccount(userId: String, accessToken: String): Result<Unit> {
+        deleteAccountOverride?.let { return it }
         rows.filter { it.buyerKey == accessToken }.forEach { row ->
             deliveries.remove(row.certId)
             if (row.status == CertificateStatus.RESERVED) {
