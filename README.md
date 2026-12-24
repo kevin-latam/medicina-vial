@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml/badge.svg)](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml) [![build](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml/badge.svg?job=build)](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml?query=branch%3Amaster) [![ios-compile](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml/badge.svg?job=ios-compile)](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml?query=branch%3Amaster) [![quality-gate](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml/badge.svg?job=quality-gate)](https://github.com/kevin-latam/medicina-vial/actions/workflows/ci.yml?query=branch%3Amaster) [![CodeQL](https://github.com/kevin-latam/medicina-vial/actions/workflows/codeql.yml/badge.svg)](https://github.com/kevin-latam/medicina-vial/actions/workflows/codeql.yml)
 
+**[Download Android APK (v0.1.0-alpha.1)](https://github.com/kevin-latam/medicina-vial/releases/download/v0.1.0-alpha.1/medicina-vial-release.apk)** · Android 7.0+ · [Release notes and SHA-256](CHANGELOG.md)
+
 A Kotlin Multiplatform MVVM scaffold implementing **medicina.lat** (including its Vercel-deployed Wasm web app) and all six domains of the **GH-600 Agentic AI Systems** study guide. Reference study guide: [GH-600 Public Study Guide gist](https://gist.github.com/defconradio/e4941d7577cbd1e2a1b0ccf346515f74).
 
 ## Vision triage (demo)
