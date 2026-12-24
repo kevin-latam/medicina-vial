@@ -26,3 +26,7 @@
 # Koin
 -keep class org.koin.** { *; }
 
+# LiteRT-LM (JNI callbacks, configs, exceptions — AAR ships without consumer ProGuard rules)
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep class * implements com.google.ai.edge.litertlm.LiteRtLmJni$JniMessageCallback { *; }
+-keep class * implements com.google.ai.edge.litertlm.LiteRtLmJni$JniInferenceCallback { *; }

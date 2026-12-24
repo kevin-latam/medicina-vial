@@ -41,7 +41,6 @@ android {
     }
 
     lint {
-        disable += "ModifierDeclarationDetector"
         abortOnError = true
     }
 
