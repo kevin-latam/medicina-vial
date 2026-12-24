@@ -78,6 +78,7 @@ class AuthViewModelConfirmationTest {
         var exchanges = 0
 
         var googleRequest: Pair<String, String>? = null
+        var restoreFailure: AuthResult.Failure? = null
 
         override suspend fun signInWithGoogle(idToken: String, nonce: String): AuthResult {
             googleRequest = idToken to nonce
@@ -111,7 +112,7 @@ class AuthViewModelConfirmationTest {
         }
 
         override suspend fun getUser(accessToken: String): AuthResult =
-            AuthResult.Success(
+            restoreFailure ?: AuthResult.Success(
                 AuthSession(
                     accessToken = accessToken,
                     refreshToken = "",
@@ -364,5 +365,19 @@ class AuthViewModelConfirmationTest {
         advanceUntilIdle()
 
         assertEquals(AuthUiState.SignedOut, viewModel.uiState.value)
+    }
+
+    @Test
+    fun failedStartupDoesNotSwitchAccountsOrDiscardStoredCredentials() = runTest(testDispatcher) {
+        val original = SavedAccount("user-1", "user@medicina.lat", "fixture")
+        storage.save(original)
+        val repository = FakeAuthRepository().apply {
+            restoreFailure = AuthResult.Failure("Vuelve a iniciar sesión.")
+        }
+        val viewModel = AuthViewModel(repository, testPkce, storage)
+        advanceUntilIdle()
+        assertEquals(AuthUiState.Error("Vuelve a iniciar sesión."), viewModel.uiState.value)
+        assertNull(viewModel.session.value)
+        assertEquals(listOf(original), storage.saved.accounts)
     }
 }
