@@ -222,6 +222,7 @@ class AuthViewModel(
         val account = accounts.find(userId) ?: return
         authenticate {
             val result = repository.getUser(account.accessToken)
+            if (result is AuthResult.Failure) return@authenticate result
             if (result is AuthResult.Success && result.session.user?.id == userId &&
                 account.email.equals(result.session.user.email, ignoreCase = true)
             ) result

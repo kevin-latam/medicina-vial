@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When the server rejects a saved session (401/403), the app now asks you to sign in again instead of reporting an account switch failure. Temporary verification errors leave saved accounts intact.
+
 ## v0.1.0-alpha.3 - 2026-12-24
 
 - **Eliminar mis datos** now asks you to confirm the account email before permanently deleting your app account and associated personal data, including evaluations and delivery information. This does not delete your Google account.

@@ -8,6 +8,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -222,7 +223,14 @@ class SupabaseAuthRepository(
                 header("apikey", config.publishableKey)
                 header("Authorization", "Bearer $accessToken")
             }
-            if (!response.status.isSuccess()) return@safeAuthCall AuthResult.Failure("No se pudo verificar la sesión")
+            if (response.status == HttpStatusCode.Unauthorized ||
+                response.status == HttpStatusCode.Forbidden
+            ) {
+                return@safeAuthCall AuthResult.Failure("Vuelve a iniciar sesión para continuar.")
+            }
+            if (!response.status.isSuccess()) {
+                return@safeAuthCall AuthResult.Failure("No se pudo verificar la sesión")
+            }
             val user = response.body<SupabaseUser>()
             AuthResult.Success(
                 AuthSession(
