@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.0-alpha.3 - 2026-12-24
+
+- **Eliminar mis datos** now asks you to confirm the account email before permanently deleting your app account and associated personal data, including evaluations and delivery information. This does not delete your Google account.
+- Targets Android 16 (API 36). Requires Android 7.0 or later. Android displays `0.1.0-alpha.3` (build `2`).
+
+**Demo only:** Use fictional data. The questionnaire does not diagnose conditions or assess fitness to drive.
+
+**APK:** `medicina-vial-release.apk`
+
+**SHA-256:** `147154cabad5b3f6c1e82cd9932e82d429d7df2d51767fbbb5912b341e14a19d`
+
 ## v0.1.0-alpha.2 - 2026-12-24
 
 - **Continuar con Google** now opens the native Android account picker. If the picker is unavailable, sign-in falls back to the browser. Cancelling returns to the login form.
