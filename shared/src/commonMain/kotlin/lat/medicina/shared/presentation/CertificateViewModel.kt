@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,12 +69,17 @@ class CertificateViewModel(
     val effects: SharedFlow<CertificateEffect> = _effects.asSharedFlow()
 
     private var paymentJob: Job? = null
+    private var loadJob: Job? = null
+    private var restoreJob: Job? = null
     private var draftJob: Job? = null
     private var attemptCounter: Int = 0
     private var draftUserId: String? = null
 
     fun onStartNewCertificate(userId: String? = null) {
         paymentJob?.cancel()
+        loadJob?.cancel()
+        restoreJob?.cancel()
+        draftUserId = userId
         _uiState.update {
             it.copy(
                 step = CertificateStep.Triage(TriageStep.IDENTITY),
@@ -91,7 +98,7 @@ class CertificateViewModel(
             )
         }
         if (!userId.isNullOrBlank()) restoreDraft(userId)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
                 _uiState.update {
                     it.copy(
@@ -109,8 +116,10 @@ class CertificateViewModel(
             return
         }
         paymentJob?.cancel()
+        loadJob?.cancel()
+        restoreJob?.cancel()
         _uiState.update { it.copy(step = CertificateStep.Loading) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
                 _uiState.update {
                     it.copy(
@@ -137,6 +146,8 @@ class CertificateViewModel(
     }
 
     fun onSelectCertificate(certificate: CertificateEntitlement, accessToken: String?) {
+        loadJob?.cancel()
+        restoreJob?.cancel()
         _uiState.update {
             it.copy(
                 step = certificate.toCertificateStep(isOfflineCache = false),
@@ -145,10 +156,11 @@ class CertificateViewModel(
             )
         }
         if (!accessToken.isNullOrBlank()) {
-            viewModelScope.launch {
+            loadJob = viewModelScope.launch {
                 val existing = requestHomeExamDeliveryUseCase
                     .loadExisting(accessToken, certificate.certId)
                     .getOrNull()
+                ensureActive()
                 if (existing != null) {
                     _uiState.update { it.copy(homeExam = it.homeExam.copy(delivery = existing)) }
                 }
@@ -157,6 +169,8 @@ class CertificateViewModel(
     }
 
     fun onLoadEntitlement(userId: String?, accessToken: String?) {
+        loadJob?.cancel()
+        restoreJob?.cancel()
         if (userId.isNullOrBlank()) {
             _uiState.update {
                 it.copy(
@@ -170,7 +184,7 @@ class CertificateViewModel(
 
         paymentJob?.cancel()
         _uiState.update { it.copy(step = CertificateStep.Loading) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             requestHomeExamDeliveryUseCase.loadPricing().onSuccess { pricing ->
                 _uiState.update {
                     it.copy(
@@ -180,6 +194,7 @@ class CertificateViewModel(
                 }
             }
             val result = loadCertificateUseCase(userId = userId, accessToken = accessToken)
+            ensureActive()
             result.fold(
                 onSuccess = { loaded ->
                     val entitlement = loaded.entitlement
@@ -193,7 +208,7 @@ class CertificateViewModel(
                             it.copy(
                                 step = entitlement.toCertificateStep(loaded.isFromOfflineCache),
                                 activeCertId = entitlement.certId,
-                                homeExam = it.homeExam.copy(delivery = existingDelivery ?: it.homeExam.delivery),
+                                homeExam = it.homeExam.copy(delivery = existingDelivery),
                             )
                         }
                     } else {
@@ -215,6 +230,7 @@ class CertificateViewModel(
     }
 
     fun onTriageEvent(event: TriageFormEvent) {
+        restoreJob?.cancel()
         _uiState.update { state -> state.applyTriageEvent(event) }
         scheduleDraftSave()
     }
@@ -240,8 +256,10 @@ class CertificateViewModel(
     /** Restores the answers saved on this device, so an interrupted questionnaire can be resumed. */
     private fun restoreDraft(userId: String) {
         draftUserId = userId
-        viewModelScope.launch {
+        restoreJob?.cancel()
+        restoreJob = viewModelScope.launch {
             val draft = triageDraftRepository.load(userId) ?: return@launch
+            ensureActive()
             _uiState.update { it.mergeDraft(draft) }
         }
     }
@@ -408,7 +426,7 @@ class CertificateViewModel(
 
     fun onCopyPickupCode(code: String) {
         _effects.tryEmit(CertificateEffect.CopyPickupCode(code))
-        _effects.tryEmit(CertificateEffect.ShowSnackbar("Código de retiro copiado: $code"))
+        _effects.tryEmit(CertificateEffect.ShowSnackbar("Código de retiro copiado"))
     }
 
     fun onHomeExamEvent(event: HomeExamEvent, accessToken: String?) {
@@ -500,8 +518,13 @@ class CertificateViewModel(
     }
 
     fun onClearSession() {
-        paymentJob?.cancel()
+        // A late response for the previous holder must not populate the next holder's form.
+        viewModelScope.coroutineContext.cancelChildren()
         paymentJob = null
+        loadJob = null
+        restoreJob = null
+        draftJob = null
+        draftUserId = null
         _uiState.value = CertificateUiState()
     }
 

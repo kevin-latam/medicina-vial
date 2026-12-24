@@ -7,8 +7,14 @@ import android.net.Uri
 import android.util.Base64
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import lat.medicina.shared.data.protectValue
+import lat.medicina.shared.data.readProtectedValue
 import lat.medicina.shared.domain.model.AccountStoreState
 import lat.medicina.shared.domain.model.SavedAccount
 
@@ -23,9 +29,12 @@ private const val KEY_VALUE_PAIR_LIMIT = 2
 private const val PKCE_VERIFIER_BYTES = 32
 
 object AndroidAuthBrowserBridge {
-    private var appContext: Context? = null
+    internal var appContext: Context? = null
+        private set
     private var pendingCallbackToken: String? = null
     private var pendingPkceCallback: PkceCallback? = null
+    internal var pendingError: AuthCallbackError? = null
+    private var errorListener: ((AuthCallbackError) -> Unit)? = null
     private val callbackListeners = mutableListOf<(String) -> Unit>()
     private val pkceListeners = mutableListOf<(PkceCallback) -> Unit>()
 
@@ -34,16 +43,33 @@ object AndroidAuthBrowserBridge {
     }
 
     fun handleCallbackUri(uriString: String?) {
-        if (uriString.isNullOrBlank()) return
+        val target = uriString?.substringBefore('?')?.substringBefore('#')
+        if (uriString == null || target != ANDROID_REDIRECT_ORIGIN) return
         val fragment = uriString.substringAfter("#", missingDelimiterValue = "")
         val query = uriString.substringAfter("?", missingDelimiterValue = "").substringBefore("#")
         val queryParams = parseQueryParams(query)
-        val params = parseQueryParams(fragment.ifBlank { query })
+        val params = queryParams + parseQueryParams(fragment)
+        pendingCallbackToken = null
+        pendingPkceCallback = null
+        pendingError = null
+        val error = params["error_code"] ?: params["error"]
+        if (error != null) {
+            reportError(error)
+        } else {
+            deliverCallback(params)
+        }
+    }
 
-        val authCode = (queryParams["code"] ?: params["code"])?.let(Uri::decode)?.takeIf { it.isNotBlank() }
+    private fun reportError(code: String) {
+        val error = AuthCallbackError(code, null)
+        errorListener?.invoke(error) ?: run { pendingError = error }
+    }
+
+    private fun deliverCallback(params: Map<String, String>) {
+        val authCode = params["code"]?.let(Uri::decode)?.takeIf { it.isNotBlank() }
         // OAuth keeps its verifier in a single slot; email confirmations may be opened from
         // another app instance, so they use the per-address store instead.
-        val sessionVerifier = prefsOrNull()?.getString(KEY_PKCE_VERIFIER, null)
+        val sessionVerifier = prefsOrNull()?.readSecret(KEY_PKCE_VERIFIER)
             ?.takeIf { it.isNotBlank() }
         val emailVerifier = if (sessionVerifier == null) {
             loadEmailConfirmationVerifiers().firstOrNull()
@@ -51,37 +77,37 @@ object AndroidAuthBrowserBridge {
             null
         }
         val verifier = sessionVerifier ?: emailVerifier
-        if (authCode != null && verifier != null) {
+        if (authCode != null) {
+            if (verifier == null) return reportError("missing_verifier")
             prefsOrNull()?.edit()?.remove(KEY_PKCE_VERIFIER)?.apply()
             val callback = PkceCallback(
                 authCode = authCode,
                 codeVerifier = verifier,
                 isEmailConfirmation = emailVerifier != null,
             )
-            pendingPkceCallback = callback
-            pkceListeners.toList().forEach { listener -> listener(callback) }
+            pkceListeners.lastOrNull()?.invoke(callback) ?: run { pendingPkceCallback = callback }
             return
         }
 
         val token = params["access_token"]?.let(Uri::decode)
         if (!token.isNullOrBlank()) {
-            pendingCallbackToken = token
-            saveAuthAccessToken(token)
-            callbackListeners.toList().forEach { listener -> listener(token) }
+            callbackListeners.lastOrNull()?.invoke(token) ?: run { pendingCallbackToken = token }
         }
     }
 
-    internal fun addListener(listener: (String) -> Unit): () -> Unit {
+    internal fun addListener(onError: (AuthCallbackError) -> Unit, listener: (String) -> Unit): () -> Unit {
+        errorListener = onError
         callbackListeners.add(listener)
-        return { callbackListeners.remove(listener) }
+        return {
+            if (errorListener === onError) errorListener = null
+            callbackListeners.remove(listener)
+        }
     }
 
     internal fun addPkceListener(listener: (PkceCallback) -> Unit): () -> Unit {
         pkceListeners.add(listener)
         return { pkceListeners.remove(listener) }
     }
-
-    internal fun contextOrNull(): Context? = appContext
 
     internal fun prefsOrNull(): SharedPreferences? =
         appContext?.getSharedPreferences(AUTH_PREFS_NAME, Context.MODE_PRIVATE)
@@ -107,12 +133,12 @@ object AndroidAuthBrowserBridge {
 
 private val authJson = Json { ignoreUnknownKeys = true }
 
-actual fun launchAuthRedirect(url: String) {
-    val context = AndroidAuthBrowserBridge.contextOrNull() ?: return
+actual fun launchAuthRedirect(url: String): Boolean {
+    val context = AndroidAuthBrowserBridge.appContext ?: return false
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    runCatching { context.startActivity(intent) }
+    return runCatching { context.startActivity(intent) }.isSuccess
 }
 
 actual fun openExternalUrl(url: String) {
@@ -126,8 +152,10 @@ actual suspend fun createPkceChallenge(): PkceChallenge? {
     val verifier = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
     val challenge = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-    prefs.edit().putString(KEY_PKCE_VERIFIER, verifier).apply()
-    return PkceChallenge(codeVerifier = verifier, codeChallenge = challenge)
+    return protectValue(KEY_PKCE_VERIFIER, verifier)?.let { protected ->
+        prefs.edit().putString(KEY_PKCE_VERIFIER, protected).apply()
+        PkceChallenge(codeVerifier = verifier, codeChallenge = challenge)
+    }
 }
 
 actual fun readAuthCallbackPkceCode(): PkceCallback? =
@@ -135,11 +163,24 @@ actual fun readAuthCallbackPkceCode(): PkceCallback? =
 
 actual fun readAuthCallbackAccessToken(): String? {
     AndroidAuthBrowserBridge.consumePendingToken()?.let { return it }
-    return AndroidAuthBrowserBridge.prefsOrNull()?.getString(KEY_ACCESS_TOKEN, null)
+    return AndroidAuthBrowserBridge.prefsOrNull()?.let { prefs ->
+        prefs.getString(KEY_ACCESS_TOKEN, null).also { prefs.edit().remove(KEY_ACCESS_TOKEN).apply() }
+    }
 }
 
-actual fun saveAuthAccessToken(token: String) {
-    AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.putString(KEY_ACCESS_TOKEN, token)?.apply()
+private fun SharedPreferences.readSecret(name: String): String? {
+    val raw = getString(name, null) ?: return null
+    return if (raw.startsWith("enc:")) readProtectedValue(name, raw)
+    else {
+        protectValue(name, raw)?.let { edit().putString(name, it).apply() }
+        raw
+    }
+}
+
+private fun SharedPreferences.saveVerifiers(values: Map<String, List<String>>) {
+    protectValue(KEY_EMAIL_CONFIRM_VERIFIERS, Json.encodeToString(values))?.let { protected ->
+        edit().putString(KEY_EMAIL_CONFIRM_VERIFIERS, protected).apply()
+    }
 }
 
 actual fun saveEmailConfirmationVerifier(email: String, codeVerifier: String) {
@@ -148,7 +189,7 @@ actual fun saveEmailConfirmationVerifier(email: String, codeVerifier: String) {
     val existing = readEmailConfirmVerifierMap(prefs)
     val forEmail = existing[email].orEmpty().filterNot { it == codeVerifier }
     val updated = existing + (email to (listOf(codeVerifier) + forEmail).take(MAX_EMAIL_CONFIRM_VERIFIERS))
-    prefs.edit().putString(KEY_EMAIL_CONFIRM_VERIFIERS, Json.encodeToString(updated)).apply()
+    prefs.saveVerifiers(updated)
 }
 
 actual fun loadEmailConfirmationVerifiers(): List<String> {
@@ -164,77 +205,59 @@ actual fun clearEmailConfirmationVerifiers(email: String) {
     if (updated.isEmpty()) {
         prefs.edit().remove(KEY_EMAIL_CONFIRM_VERIFIERS).apply()
     } else {
-        prefs.edit().putString(KEY_EMAIL_CONFIRM_VERIFIERS, Json.encodeToString(updated)).apply()
+        prefs.saveVerifiers(updated)
     }
 }
 
 private fun readEmailConfirmVerifierMap(
     prefs: SharedPreferences,
-): Map<String, List<String>> = prefs.getString(KEY_EMAIL_CONFIRM_VERIFIERS, null)
+): Map<String, List<String>> = prefs.readSecret(KEY_EMAIL_CONFIRM_VERIFIERS)
     ?.let { runCatching { Json.decodeFromString<Map<String, List<String>>>(it) }.getOrNull() }
     .orEmpty()
 
-actual fun clearAuthAccessToken() {
-    AndroidAuthBrowserBridge.prefsOrNull()?.edit()?.remove(KEY_ACCESS_TOKEN)?.apply()
-}
-
 actual fun getBrowserOrigin(): String = ANDROID_REDIRECT_ORIGIN
 
-actual fun loadAccountStore(): AccountStoreState {
-    val raw = AndroidAuthBrowserBridge.prefsOrNull()?.getString(KEY_ACCOUNTS, null)
-        ?: return AccountStoreState()
-    return runCatching { authJson.decodeFromString<AccountStoreState>(raw) }
-        .getOrDefault(AccountStoreState())
+private val accountLock = Mutex()
+private var volatileAccounts = AccountStoreState()
+
+actual suspend fun loadAccountStore(): AccountStoreState = updateAccounts { it }
+
+actual suspend fun saveAccountSession(account: SavedAccount): AccountStoreState = updateAccounts { current ->
+    AccountStoreState(account.userId, current.accounts.filterNot { it.userId == account.userId } + account)
 }
 
-actual fun saveAccountSession(account: SavedAccount): AccountStoreState {
-    val current = loadAccountStore()
-    val updated = current.accounts.filterNot { it.userId == account.userId } + account
-    val nextState = AccountStoreState(activeUserId = account.userId, accounts = updated)
-    persistAccountStore(nextState, account.accessToken)
-    return nextState
-}
-
-actual fun switchActiveAccount(userId: String): AccountStoreState {
-    val current = loadAccountStore()
-    val account = current.accounts.find { it.userId == userId }
-    val nextState = current.copy(activeUserId = account?.userId)
-    persistAccountStore(nextState, account?.accessToken)
-    return nextState
-}
-
-actual fun signOutActiveAccount(): AccountStoreState {
-    val current = loadAccountStore()
-    val remaining = current.accounts.filterNot { it.userId == current.activeUserId }
-    val nextState = AccountStoreState(
-        activeUserId = null,
-        accounts = remaining,
-    )
-    persistAccountStore(nextState, null)
-    return nextState
-}
+actual suspend fun removeSavedAccount(userId: String): AccountStoreState = updateAccounts { it.withoutUser(userId) }
 
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit = {}
 
 actual fun pushBrowserHistoryState(route: String) = Unit
 
-actual fun addAuthCallbackListener(onToken: (String) -> Unit): () -> Unit =
-    AndroidAuthBrowserBridge.addListener(onToken)
+actual fun addAuthCallbackListener(
+    onAccountsChanged: () -> Unit,
+    onError: (AuthCallbackError) -> Unit,
+    onToken: (String) -> Unit,
+): () -> Unit = AndroidAuthBrowserBridge.addListener(onError, onToken)
 
 actual fun addPkceCallbackListener(onCallback: (PkceCallback) -> Unit): () -> Unit =
     AndroidAuthBrowserBridge.addPkceListener(onCallback)
 
 actual fun readInitialVerifyToken(): String? = null
 
-actual fun readAuthCallbackError(): AuthCallbackError? = null
+actual fun readAuthCallbackError(): AuthCallbackError? =
+    AndroidAuthBrowserBridge.pendingError.also { AndroidAuthBrowserBridge.pendingError = null }
 
-private fun persistAccountStore(state: AccountStoreState, activeToken: String?) {
-    val editor = AndroidAuthBrowserBridge.prefsOrNull()?.edit() ?: return
-    editor.putString(KEY_ACCOUNTS, authJson.encodeToString(state))
-    if (activeToken == null) {
-        editor.remove(KEY_ACCESS_TOKEN)
-    } else {
-        editor.putString(KEY_ACCESS_TOKEN, activeToken)
+private suspend fun updateAccounts(change: (AccountStoreState) -> AccountStoreState) = withContext(Dispatchers.IO) {
+    accountLock.withLock {
+        val prefs = AndroidAuthBrowserBridge.prefsOrNull()
+        val current = prefs?.readSecret(KEY_ACCOUNTS)?.let {
+            runCatching { authJson.decodeFromString<AccountStoreState>(it) }.getOrNull()
+        } ?: volatileAccounts
+        val next = change(current)
+        if (next != current) {
+            val protected = protectValue(KEY_ACCOUNTS, authJson.encodeToString(next))
+            volatileAccounts = if (protected == null || prefs == null) next else AccountStoreState()
+            prefs?.edit()?.remove(KEY_ACCESS_TOKEN)?.putString(KEY_ACCOUNTS, protected)?.apply()
+        }
+        next
     }
-    editor.apply()
 }

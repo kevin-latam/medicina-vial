@@ -131,10 +131,11 @@ class SupabaseAuthRepository(
                 setBody(EmailRequest(email, password))
             }
             val payload = httpResponse.body<SupabaseAuthResponse>()
-            if (!httpResponse.status.isSuccess()) {
-                AuthResult.Failure(friendlyAuthError(payload) ?: "No se pudo iniciar sesión")
-            } else {
-                toAuthResult(payload)
+            when {
+                payload.errorCode == "email_not_confirmed" -> AuthResult.ConfirmationRequired(email)
+                !httpResponse.status.isSuccess() ->
+                    AuthResult.Failure(friendlyAuthError(payload) ?: "No se pudo iniciar sesión")
+                else -> toAuthResult(payload)
             }
         }
     }
@@ -154,15 +155,16 @@ class SupabaseAuthRepository(
                 // status first reported a throttled resend as sent, and the user was told the
                 // mail was on its way when no mail had left the platform.
                 payload.isEmailSendRateLimited() -> ResendConfirmationResult.RateLimited
-                httpResponse.status.isSuccess() -> ResendConfirmationResult.Sent
+                httpResponse.status.isSuccess() && payload.errorCode == null && payload.errorDescription == null ->
+                    ResendConfirmationResult.Sent
                 else -> ResendConfirmationResult.Failure(
                     payload.errorMessage ?: "No se pudo reenviar el correo",
                 )
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Throwable) {
-            ResendConfirmationResult.Failure(error.message ?: "No se pudo reenviar el correo")
+        } catch (_: Throwable) {
+            ResendConfirmationResult.Failure("No se pudo reenviar el correo")
         }
     }
 
@@ -189,10 +191,12 @@ class SupabaseAuthRepository(
     override suspend fun getUser(accessToken: String): AuthResult {
         if (!isConfigured()) return AuthResult.Failure("Supabase no está configurado")
         return safeAuthCall("No se pudo verificar la sesión") {
-            val user = client.get("${config.supabaseUrl.trimEnd('/')}/auth/v1/user") {
+            val response = client.get("${config.supabaseUrl.trimEnd('/')}/auth/v1/user") {
                 header("apikey", config.publishableKey)
                 header("Authorization", "Bearer $accessToken")
-            }.body<SupabaseUser>()
+            }
+            if (!response.status.isSuccess()) return@safeAuthCall AuthResult.Failure("No se pudo verificar la sesión")
+            val user = response.body<SupabaseUser>()
             AuthResult.Success(
                 AuthSession(
                     accessToken = accessToken,
@@ -237,8 +241,8 @@ class SupabaseAuthRepository(
         block()
     } catch (error: CancellationException) {
         throw error
-    } catch (error: Throwable) {
-        AuthResult.Failure(error.message ?: fallbackMessage)
+    } catch (_: Throwable) {
+        AuthResult.Failure(fallbackMessage)
     }
 
     private fun toAuthResult(response: SupabaseAuthResponse): AuthResult {

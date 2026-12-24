@@ -52,4 +52,9 @@ data class SavedAccount(
 data class AccountStoreState(
     val activeUserId: String? = null,
     val accounts: List<SavedAccount> = emptyList()
-)
+) {
+    fun withoutUser(userId: String) = copy(
+        activeUserId = activeUserId?.takeUnless { it == userId },
+        accounts = accounts.filterNot { it.userId == userId },
+    )
+}

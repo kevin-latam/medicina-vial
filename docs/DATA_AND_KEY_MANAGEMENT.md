@@ -81,7 +81,7 @@ flowchart TB
 | **PII (Identity / Contact)** | Full name, Cedula, email, address, WhatsApp | `public.certificates` (`*_enc`), `public.home_exam_deliveries` (`*_enc`), client cache | Encrypted at rest with per-user AES-256 Vault DEK; legacy plaintext columns blanked/nulled; direct `SELECT` revoked from client roles; decrypted only in owner-gated views and `service_role` dispatch RPCs; Cedula masked (`V ••.•••.6789`) in `verify_certificate_pass`. |
 | **Blind Index** | Normalized Cedula lookup token | `public.certificates.cedula_blind_idx` | Deterministic `HMAC-SHA256(normalized_cedula, pepper)` using `cedula_hmac_pepper` stored in `vault.secrets`; supports `service_role` lookups without a plaintext Cedula index. |
 | **Credentials / Secrets** | `pass_token`, `pickup_code`, `pickup_hash` | `public.certificates` + encrypted client cache | `pickup_hash` stored as HMAC (`PICKUP_HMAC_SECRET`); `pickup_code` cleared after physical claim and omitted from public verification; 30-day entitlement TTL; immediately `VOID`ed on user deletion. |
-| **Session Credentials** | OAuth / email-confirmation code verifiers, Supabase JWT | `sessionStorage` (`sb_pkce_code_verifier`), `localStorage` (`sb_email_confirm_verifiers`, `sb_access_token`) | Authorization Code + PKCE (`code_challenge_method=s256` with back-channel token exchange) for OAuth **and** email confirmation, so both flows return `?code=` instead of placing a session in the URL fragment. Stored session JWTs remain **plaintext** in `localStorage`; they are bearer credentials only and are never used to derive encryption keys (see §4.1). |
+| **Session Credentials** | OAuth / email-confirmation code verifiers, Supabase JWT | Browser PKCE: `sessionStorage` (`sb_pkce_code_verifier`), `localStorage` (`sb_email_confirm_verifiers`). Saved accounts: `medicina_saved_accounts`. | Saved sessions use WebCrypto on Wasm and Android Keystore on Android. Older plaintext account stores migrate on read; there is no new standalone `sb_access_token` copy. Credentials are not used to derive encryption keys. |
 
 ---
 
@@ -122,7 +122,8 @@ flowchart TB
 ### 5.2 Browser / Wasm Hardening (`wasmJsMain`)
 - **Implementation (`BrowserLocalCrypto.wasmJs.kt`):**
   - Sensitive `localStorage` entries (`medicina_triage_draft_<userId>` and `medicina_cert_cache_<userId>`) are encrypted as `enc:v1:<iv>:<ciphertext>` using WebCrypto **AES-256-GCM**.
-  - Every write uses a fresh 96-bit random IV and binds per-user Additional Authenticated Data (`aad = "medicina:<kind>:<userId>"`) to prevent cross-user ciphertext tampering.
+  - Every encrypted write uses a fresh 96-bit random IV. Drafts and certificates bind the kind and user ID as additional authenticated data (`medicina:<kind>:<userId>`); the account list binds the store name.
+  - Saved accounts are encrypted together, not with separate keys per user. Encryption at rest does **not** isolate users sharing an unlocked browser profile or prevent scripts running on the same origin from accessing data. Use separate browser profiles on shared devices and sign out when finished. The browser's pending email verifier map still contains email addresses and short-lived verifiers in origin storage.
   - The symmetric `CryptoKey` is generated with `extractable = false` and persisted in IndexedDB (`medicina_crypto_v1` / `local_aes_gcm_v1`), preventing scripts from exporting raw key material.
   - **Fail-Closed Policy:** When `globalThis.crypto.subtle` is unavailable (such as plain HTTP non-localhost contexts), sensitive drafts remain strictly in memory and are never written unencrypted to `localStorage`.
 
@@ -133,12 +134,14 @@ flowchart TB
 - **Rationale:** Keeps access tokens out of URL fragments, browser history, and proxy logs.
 - **Error Callbacks:** GoTrue still reports failures (for example `#error_code=otp_expired`) in the fragment, and `readAuthCallbackError()` parses and strips them. Fragment handling is therefore required even though tokens no longer travel there.
 - **Response to a lost verifier:** GoTrue keeps at most one signup `flow_state` per user and destroys it once redeemed. Verifiers are therefore stored newest-first per address and tried until one matches, so an expired or already-used link degrades to a clear error instead of failing silently.
+- **Confirmation continuity:** Resend preserves the original verifier. A waiting tab revalidates the matching account through Supabase. For another device, “Ya confirmé mi correo” uses the password grant, never the button click itself as proof. Closing the dialog discards its in-memory password; reopening requires password entry again.
+- **Account isolation:** Only a validated session can load the holder's certificates. Closing the add-account form does not sign out the existing user. Sign-out clears the active UI and cancels pending certificate work, but keeps that user's encrypted draft for a subsequent sign-in.
 
 ### 5.4 Mobile and Desktop Targets (`androidMain`, `iosMain`, `jvmMain`)
 - **Implementation:**
-  - `androidMain` stores cached certificate entitlements in app-private `DataStore` (`medicina_cert_cache.preferences_pb` inside `context.filesDir`) and auth preferences via `AndroidAuthBrowserBridge`.
+  - `androidMain` encrypts drafts, cached certificates, saved accounts and PKCE values with Android Keystore AES-GCM. Each entry binds its preference key as authenticated data. Legacy JSON is upgraded when read; the migration is not a device-wide wipe. Android backup is disabled. Hardware backing depends on the device.
   - `iosMain` and `jvmMain` use `InMemoryCertificateCache` and `InMemoryTriageDraftRepository`, avoiding unencrypted disk persistence for medical drafts or entitlements.
-- **Evolution Path:** Before enabling persistent disk caches on iOS/JVM or expanding Android offline storage, wrap payloads with native hardware-backed keys (Android Keystore `KeyGenParameterSpec` AES-256-GCM / iOS Keychain).
+- **Evolution Path:** Before enabling persistent disk caches on iOS/JVM, use an appropriate platform key store.
 
 ---
 
@@ -167,8 +170,8 @@ flowchart TB
   4. Executes **crypto-shredding** via `private.delete_user_dek(v_user_id)`, permanently deleting `user_dek_<user_id>` from `vault.secrets`. Any residual ciphertexts in database snapshots or WAL archives become permanently unrecoverable.
 - **Client-Side Behavior (`clearAllPlatformLocalData(userId)`):**
   - Clears `CertificateCache` and `TriageDraftRepository` for `userId`.
-  - **`wasmJsMain`:** Removes `medicina_triage_draft_*`, `medicina_cert_cache_*`, `medicina_saved_accounts`, `sb_access_token`, `sb_email_confirm_verifiers`, and any `userId`-suffixed keys from `localStorage`; removes `sb_pkce_code_verifier` from `sessionStorage`; calls `wipeLocalCryptoKeys()` to delete IndexedDB `medicina_crypto_v1` and reset the in-memory key handle.
-  - **`androidMain`:** Clears `AndroidAuthBrowserBridge` `SharedPreferences`, clears `TriageDraftRepository`, and clears `AndroidDataStoreCertificateCache`.
+  - Requires a nonblank user ID and access token and waits for remote success. Missing authentication is not treated as successful deletion.
+  - **Wasm and Android:** Remove only the requesting holder's saved account and associated confirmation verifiers. Preserve other holders' records and the shared device key they still require. Neither a prefix sweep nor clearing all preferences is a user-scoped delete.
 
 ### 6.3 Automated Expiration and Scheduled Retention Purging
 - **Expired Reservation Reaper (`public.reap_expired_locks()`):** Releases unpaid `RESERVED` locks past `lock_expires_at` back to `AVAILABLE` and clears temporary holder/email columns.

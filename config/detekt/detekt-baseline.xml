@@ -5,7 +5,6 @@
     <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val access_token: String? = null</ID>
     <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val error_description: String? = null</ID>
     <ID>ConstructorParameterNaming:SupabaseAuthRepository.kt$SupabaseAuthResponse$val refresh_token: String? = null</ID>
-    <ID>FunctionNaming:AuthScreen.kt$@Composable fun AuthScreen( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
     <ID>FunctionNaming:CalculatingScreen.kt$@Composable fun CalculatingScreen( statusMessageEs: String, modifier: Modifier = Modifier )</ID>
     <ID>FunctionNaming:MainViewController.kt$fun MainViewController(): UIViewController</ID>
     <ID>FunctionNaming:Theme.android.kt$@Composable actual fun SystemBarColoring()</ID>
@@ -14,10 +13,6 @@
     <ID>FunctionNaming:Theme.kt$@Composable expect fun SystemBarColoring()</ID>
     <ID>FunctionNaming:Theme.kt$@Composable fun AppTheme( content: @Composable () -&gt; Unit )</ID>
     <ID>FunctionNaming:Theme.wasmJs.kt$@Composable actual fun SystemBarColoring()</ID>
-    <ID>LongMethod:AuthScreen.kt$@Composable fun AuthScreen( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
-    <ID>LongParameterList:AuthScreen.kt$( authState: AuthUiState, onSignIn: (String, String) -&gt; Unit, onSignUp: (String, String) -&gt; Unit, onLaunchOAuth: (AuthProvider) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
-    <ID>MagicNumber:AuthScreen.kt$0xFF1F1F1F</ID>
-    <ID>MagicNumber:AuthScreen.kt$0xFF747775</ID>
     <ID>MagicNumber:Color.kt$0xFF121417</ID>
     <ID>MagicNumber:Color.kt$0xFF1B668D</ID>
     <ID>MagicNumber:Color.kt$0xFF2E7D32</ID>
@@ -35,7 +30,6 @@
     <ID>MagicNumber:EvaluationModels.kt$TuningLever.WORKFLOW$5</ID>
     <ID>MaxLineLength:AuthBrowser.ios.kt$actual fun saveAccountSession(account: SavedAccount): AccountStoreState</ID>
     <ID>MaxLineLength:AuthBrowser.jvm.kt$actual fun saveAccountSession(account: SavedAccount): AccountStoreState</ID>
-    <ID>MaxLineLength:AuthScreen.kt$text = if (isSignUpMode) "¿Ya tienes cuenta? Iniciar sesión" else "¿No tienes cuenta? Crear cuenta"</ID>
     <ID>TooGenericExceptionCaught:SupabaseAuthRepository.kt$SupabaseAuthRepository$error: Throwable</ID>
     <ID>TooManyFunctions:AuthBrowser.android.kt$lat.medicina.shared.domain.service.AuthBrowser.android.kt</ID>
     <ID>TooManyFunctions:AuthBrowser.ios.kt$lat.medicina.shared.domain.service.AuthBrowser.ios.kt</ID>

@@ -151,7 +151,7 @@ class SupabaseVaultAndPkceContractTest {
             // Without these fields GoTrue emits an implicit-flow link that leaks the token
             // through the URL fragment.
             assertTrue(receivedBody!!.contains("\"code_challenge\":\"challenge-value\""))
-            assertTrue(receivedBody!!.contains("\"code_challenge_method\":\"s256\""))
+            assertTrue(receivedBody.contains("\"code_challenge_method\":\"s256\""))
         } finally {
             client.close()
             server.stop(0)
@@ -311,7 +311,7 @@ class SupabaseVaultAndPkceContractTest {
     }
 
     @Test
-    fun passwordGrantSurfacesEmailNotConfirmedError() = runTest {
+    fun passwordGrantRoutesUnconfirmedEmailToConfirmation() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/auth/v1/token") { exchange ->
             val body = """
@@ -334,8 +334,7 @@ class SupabaseVaultAndPkceContractTest {
                 ),
             )
             val result = repo.signInWithEmail("pending@medicina.lat", "password123")
-            assertTrue(result is AuthResult.Failure)
-            assertTrue(result.message.contains("confirmar"), result.message)
+            assertEquals(AuthResult.ConfirmationRequired("pending@medicina.lat"), result)
         } finally {
             client.close()
             server.stop(0)
