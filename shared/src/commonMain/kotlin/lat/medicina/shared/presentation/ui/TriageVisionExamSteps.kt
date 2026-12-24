@@ -1,12 +1,17 @@
 package lat.medicina.shared.presentation.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -14,194 +19,130 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lat.medicina.shared.domain.model.AcuityLine
 import lat.medicina.shared.domain.model.AstigmatismAnswer
-import lat.medicina.shared.domain.model.AstigmatismPattern
-import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.presentation.CertificateUiState
+import lat.medicina.shared.presentation.NOT_VISIBLE
 import lat.medicina.shared.presentation.TriageFormEvent
+import lat.medicina.shared.presentation.currentLine
+import lat.medicina.shared.presentation.currentPlate
 import lat.medicina.shared.presentation.ui.theme.HeroCream
+import lat.medicina.shared.presentation.ui.theme.HeroDeepBlue
+import lat.medicina.shared.presentation.ui.theme.HeroIceBlue
 import lat.medicina.shared.presentation.ui.theme.HeroInk
 import lat.medicina.shared.presentation.ui.theme.InkMuted
 import lat.medicina.shared.presentation.ui.theme.appTextFieldColors
 
-private const val STEP_GAP_DP = 14
-private const val CHART_PADDING_DP = 12
-private const val CHART_BOTTOM_PADDING_DP = 6
-private const val LETTER_SPACING = 6
-private const val ROW_SIDE_CLEARANCE_DP = 32
-
-/**
- * Step 5: distance-acuity screening.
- *
- * The holder reads the letters off the chart, largest line first, and reports the smallest line they
- * can resolve. A blank answer is a legitimate observation — it means the holder could not read that
- * line — so the field is never forced and the score simply counts the lines that matched.
- */
 @Suppress("FunctionNaming")
 @Composable
-internal fun AcuityStepContent(
-    uiState: CertificateUiState,
-    onEvent: (TriageFormEvent) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(STEP_GAP_DP.dp)) {
-        Text(
-            text = "Coloca la pantalla a unos 40–50 cm (largo del brazo). Con tus lentes si los " +
-                "usas para manejar, escribe las 4 letras de cada línea que veas con claridad. " +
-                "Si una línea se ve borrosa, déjala en blanco.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkMuted,
-        )
-        AcuityChartCard(lines = DEFAULT_ACUITY_LINES)
-        DEFAULT_ACUITY_LINES.forEachIndexed { index, line ->
-            AcuityAnswerField(
-                lineIndex = index,
-                line = line,
-                reading = uiState.acuityReadings[line.id].orEmpty(),
-                onReadingChange = { value ->
-                    onEvent(
-                        TriageFormEvent.AcuityReadingChanged(
-                            lineId = line.id,
-                            reading = value
-                                .filter(Char::isLetter)
-                                .uppercase()
-                                .take(line.answer.length),
-                        ),
-                    )
-                },
-            )
-        }
+internal fun ColorVisionStepContent(uiState: CertificateUiState, onEvent: (TriageFormEvent) -> Unit) {
+    val plate = uiState.currentPlate
+    val reading = uiState.colorVisionReadings[plate.id]
+    val choose = { value: String -> onEvent(TriageFormEvent.ColorVisionReadingChanged(plate.id, value)) }
+    Text("${plate.instructionEs} Usa la pantalla sin filtros de color.", color = HeroInk)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        IshiharaPlateCanvas(plate, Modifier.widthIn(max = 206.dp))
     }
-}
-
-@Suppress("FunctionNaming")
-@Composable
-private fun AcuityChartCard(lines: List<AcuityLine>) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = HeroCream,
-        border = BorderStroke(1.5.dp, HeroInk),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = CHART_PADDING_DP.dp,
-                    end = CHART_PADDING_DP.dp,
-                    top = CHART_PADDING_DP.dp,
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            lines.forEachIndexed { index, line ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = CHART_BOTTOM_PADDING_DP.dp),
-                ) {
-                    Text(
-                        text = "L${index + 1}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = InkMuted,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                    Text(
-                        text = line.answer.toSpacedLetters(),
-                        fontSize = line.letterHeightSp.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = LETTER_SPACING.sp,
-                        color = HeroInk,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = ROW_SIDE_CLEARANCE_DP.dp),
-                    )
-                }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            plate.choices.forEach { number ->
+                VisionChoice(number, reading == number, Modifier.weight(1f)) { choose(number) }
             }
         }
+        VisionChoice("No distingo el número", reading == NOT_VISIBLE) { choose(NOT_VISIBLE) }
     }
+    Text("Prueba orientativa, no diagnóstica.", style = MaterialTheme.typography.bodySmall)
 }
-
-/**
- * Spaces the letters apart so each one can be judged on its own.
- *
- * Crowding is what makes an acuity chart hard near the threshold — letters that touch are easier to
- * confuse than the same letters standing alone — so the chart is spaced rather than printed solid.
- */
-private fun String.toSpacedLetters(): String = trim().map(Char::uppercaseChar).joinToString(" ")
 
 @Suppress("FunctionNaming")
 @Composable
-private fun AcuityAnswerField(
-    lineIndex: Int,
-    line: AcuityLine,
-    reading: String,
-    onReadingChange: (String) -> Unit,
+private fun VisionChoice(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
-    val lineNumber = lineIndex + 1
-    val sizeDescriptor = line.sizeLabelEs.ifBlank { "Línea $lineNumber" }
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        color = if (selected) HeroDeepBlue else HeroIceBlue,
+        contentColor = if (selected) HeroCream else HeroInk,
+        shape = shape,
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+internal fun AcuityStepContent(uiState: CertificateUiState, onEvent: (TriageFormEvent) -> Unit) {
+    val line = uiState.currentLine
+    val reading = uiState.acuityReadings[line.id].orEmpty()
+    val unreadable = reading == NOT_VISIBLE
+    val choose = { value: String -> onEvent(TriageFormEvent.AcuityReadingChanged(line.id, value)) }
+    Text(
+        "Lee de izquierda a derecha. Mantén la pantalla a 40–50 cm y usa tus lentes habituales.",
+        color = HeroInk,
+    )
+    DisableSelection {
+        Text(
+            line.answer,
+            modifier = Modifier.fillMaxWidth(),
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = line.letterHeightSp.sp,
+            lineHeight = 76.sp,
+            letterSpacing = 8.sp,
+            textAlign = TextAlign.Center,
+            color = HeroInk,
+        )
+    }
     OutlinedTextField(
-        value = reading,
-        onValueChange = onReadingChange,
-        label = { Text("Línea $lineNumber · $sizeDescriptor", color = HeroInk) },
-        placeholder = {
-            Text("Escribe las ${line.answer.length} letras de la línea $lineNumber", color = InkMuted)
+        value = if (unreadable) "" else reading,
+        onValueChange = { value ->
+            choose(value.filter { it in 'a'..'z' || it in 'A'..'Z' }.uppercase().take(line.answer.length))
         },
+        label = { Text("Escribe las ${line.answer.length} letras") },
+        supportingText = { Text("Si no las distingues, no adivines.") },
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+        ),
         singleLine = true,
         colors = appTextFieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
+    VisionChoice("No puedo leer esta línea", unreadable) { choose(NOT_VISIBLE) }
 }
 
-/**
- * Step 6: astigmatism screening.
- *
- * The holder compares the spokes to each other rather than measuring anything: with regular
- * astigmatism some spokes look darker or doubled, and which ones depends on the axis. The report is
- * therefore recorded as an observation, and the answers are ordered from normal to clearly
- * distorted so the held answer reads as a verdict at a glance.
- */
 @Suppress("FunctionNaming")
 @Composable
 internal fun AstigmatismStepContent(
     uiState: CertificateUiState,
     onEvent: (TriageFormEvent) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(STEP_GAP_DP.dp)) {
-        Text(
-            text = "Cubre un ojo y mira el centro del patrón. Con el otro ojo, indica si las líneas " +
-                "se ven todas igual de nítidas o si algunas se ven más oscuras, borrosas o dobles.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkMuted,
-        )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = HeroCream,
-            border = BorderStroke(1.5.dp, HeroInk),
-        ) {
-            AstigmatismPatternCanvas(modifier = Modifier.padding(CHART_PADDING_DP.dp))
+    Text(
+        "Mira el centro con cada ojo por separado. Responde por el que ve menos nítido.",
+        color = InkMuted,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        AstigmatismPatternCanvas(modifier = Modifier.widthIn(max = 160.dp))
+    }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AstigmatismAnswer.entries.forEach { answer ->
+            VisionChoice(answer.labelEs, uiState.astigmatismAnswer == answer) {
+                onEvent(TriageFormEvent.AstigmatismAnswerSelected(answer))
+            }
         }
-        Text(
-            text = AstigmatismPattern.RADIAL.labelEs,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = HeroInk,
-        )
-        LabeledChipRow(
-            title = "¿Cómo ves el patrón?",
-            options = AstigmatismAnswer.entries.map { it to it.labelEs },
-            isSelected = { it == uiState.astigmatismAnswer },
-            onSelect = { onEvent(TriageFormEvent.AstigmatismAnswerSelected(it)) },
-        )
     }
 }

@@ -22,17 +22,22 @@ private fun CertificateUiState.applyIdentityEvent(event: TriageFormEvent): Certi
         else -> this
     }
 
+private fun CertificateUiState.applyPlateReading(event: TriageFormEvent.ColorVisionReadingChanged): CertificateUiState {
+    val plate = colorPlates.find { it.id == event.plateId }
+    return if (plate?.accepts(event.reading) == true) {
+        copy(colorVisionReadings = colorVisionReadings + (event.plateId to event.reading))
+    } else this
+}
+
 private fun CertificateUiState.applyLaterStepEvent(event: TriageFormEvent): CertificateUiState =
     when (event) {
         is TriageFormEvent.SexSelected -> copy(selectedSex = event.sex)
         is TriageFormEvent.BloodTypeSelected -> copy(bloodType = event.bloodType)
         is TriageFormEvent.UsesGlassesSelected -> copy(usesGlasses = event.usesGlasses)
         is TriageFormEvent.GradeSelected -> copy(certificateGrade = event.grade)
-        is TriageFormEvent.ColorVisionReadingChanged -> copy(
-            colorVisionReadings = colorVisionReadings + (event.plateId to event.reading),
-        )
+        is TriageFormEvent.ColorVisionReadingChanged -> applyPlateReading(event)
         is TriageFormEvent.AcuityReadingChanged -> copy(
-            acuityReadings = acuityReadings + (event.lineId to event.reading),
+            acuityReadings = acuityReadings + validLineReadings(mapOf(event.lineId to event.reading)),
         )
         is TriageFormEvent.AstigmatismAnswerSelected -> copy(astigmatismAnswer = event.answer)
         is TriageFormEvent.PaymentReferenceChanged -> copy(

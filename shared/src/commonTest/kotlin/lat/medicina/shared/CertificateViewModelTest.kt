@@ -33,6 +33,7 @@ import lat.medicina.shared.domain.usecase.ValidateTriageRulesUseCase
 import lat.medicina.shared.domain.usecase.rules.MustHaveAgeRule
 import lat.medicina.shared.presentation.CertificateStep
 import lat.medicina.shared.presentation.CertificateViewModel
+import lat.medicina.shared.presentation.NOT_VISIBLE
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.TriageStep
 import lat.medicina.shared.presentation.currentTriageStep
@@ -103,14 +104,14 @@ class CertificateViewModelTest {
      * Walks every step of the questionnaire so the flow sits on PAYMENT with a reference typed.
      *
      * All the answers are filled in here, so a caller only has to supply the values a test actually
-     * cares about. The acuity chart is answered on its first line, which is all the step requires.
+     * cares about. Unreadable lines are explicit observations rather than skipped inputs.
      */
     @Suppress("LongParameterList")
     private fun CertificateViewModel.advanceToPayment(
         userId: String = "user-1",
         accessToken: String = "tok-1",
         reference: String = "0098-1234-5678",
-        colorVision: Map<String, String> = mapOf("plate_1" to "12", "plate_2" to "08", "plate_3" to "74"),
+        colorVision: Map<String, String> = uiState.value.colorPlates.associate { it.id to it.answer },
         acuity: Map<String, String> = mapOf(
             DEFAULT_ACUITY_LINES.first().id to DEFAULT_ACUITY_LINES.first().answer,
         ),
@@ -124,14 +125,15 @@ class CertificateViewModelTest {
         onTriageNext(userId, accessToken)
         onTriageEvent(TriageFormEvent.GradeSelected(CertificateGrade.GRADE_5))
         onTriageNext(userId, accessToken)
+        onTriageNext(userId, accessToken)
         colorVision.forEach { (plateId, reading) ->
             onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(plateId, reading))
+            onTriageNext(userId, accessToken)
         }
-        onTriageNext(userId, accessToken)
-        acuity.forEach { (lineId, reading) ->
-            onTriageEvent(TriageFormEvent.AcuityReadingChanged(lineId, reading))
+        DEFAULT_ACUITY_LINES.forEach { line ->
+            onTriageEvent(TriageFormEvent.AcuityReadingChanged(line.id, acuity[line.id] ?: NOT_VISIBLE))
+            onTriageNext(userId, accessToken)
         }
-        onTriageNext(userId, accessToken)
         onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(astigmatism))
         onTriageNext(userId, accessToken)
         onTriageEvent(TriageFormEvent.PaymentReferenceChanged(reference))
@@ -146,7 +148,8 @@ class CertificateViewModelTest {
 
             vm.fillIdentity(name = "García Pérez, Juan Carlos")
             val firstLine = DEFAULT_ACUITY_LINES.first()
-            vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged("plate_1", "12"))
+            val plate = vm.uiState.value.colorPlates.first()
+            vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(plate.id, plate.answer))
             vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(firstLine.id, firstLine.answer))
             vm.onTriageEvent(TriageFormEvent.AstigmatismAnswerSelected(AstigmatismAnswer.DISTORTED))
             advanceUntilIdle()
@@ -165,7 +168,8 @@ class CertificateViewModelTest {
 
             assertEquals(CertificateStep.Triage(TriageStep.IDENTITY), resumed.uiState.value.step)
             assertEquals("García Pérez, Juan Carlos", resumed.uiState.value.fullNameInput)
-            assertEquals("12", resumed.uiState.value.colorVisionReadings["plate_1"])
+            assertEquals(vm.uiState.value.colorPlates, resumed.uiState.value.colorPlates)
+            assertEquals(plate.answer, resumed.uiState.value.colorVisionReadings[plate.id])
             assertEquals(firstLine.answer, resumed.uiState.value.acuityReadings[firstLine.id])
             assertEquals(AstigmatismAnswer.DISTORTED, resumed.uiState.value.astigmatismAnswer)
         }
@@ -238,7 +242,8 @@ class CertificateViewModelTest {
         val resumed = buildViewModel(drafts = drafts)
         resumed.onStartNewCertificate("user-1")
         advanceUntilIdle()
-        assertEquals("12", resumed.uiState.value.colorVisionReadings["plate_1"])
+        assertEquals(vm.uiState.value.colorPlates, resumed.uiState.value.colorPlates)
+        assertEquals(vm.uiState.value.colorVisionReadings, resumed.uiState.value.colorVisionReadings)
         assertEquals(
             DEFAULT_ACUITY_LINES.first().answer,
             resumed.uiState.value.acuityReadings[DEFAULT_ACUITY_LINES.first().id],
@@ -309,6 +314,30 @@ class CertificateViewModelTest {
     }
 
     @Test
+    fun returningToThePlatesPreservesResponsesAndRejectsUnknownChoices() = runTest(testDispatcher) {
+        val vm = buildViewModel()
+        vm.fillIdentity()
+        vm.onSubmitTriage("user-1", "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM), vm.uiState.value.step)
+        val (first, second, third) = vm.uiState.value.colorPlates
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(first.id, "99"))
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged("missing", "12"))
+        assertTrue(vm.uiState.value.colorVisionReadings.isEmpty())
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(first.id, NOT_VISIBLE))
+        vm.onTriageNext("user-1", "tok-1")
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(second.id, second.answer))
+        vm.onTriageNext("user-1", "tok-1")
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(third.id, third.choices.first()))
+        vm.onTriageNext("user-1", "tok-1")
+        vm.onTriageBack { error("Should return to the last plate") }
+        assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM, 2), vm.uiState.value.step)
+        assertEquals(third.choices.first(), vm.uiState.value.colorVisionReadings[third.id])
+        vm.onTriageBack { error("Should return to the second plate") }
+        assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM, 1), vm.uiState.value.step)
+        assertEquals(second.answer, vm.uiState.value.colorVisionReadings[second.id])
+    }
+
+    @Test
     fun nextWalksThroughEveryStepAndStopsBeforeReservingOnIncompleteIdentity() = runTest(testDispatcher) {
         val vm = buildViewModel()
 
@@ -329,19 +358,30 @@ class CertificateViewModelTest {
 
         vm.onTriageEvent(TriageFormEvent.GradeSelected(CertificateGrade.GRADE_5))
         vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.VISION_SETUP), vm.uiState.value.step)
+        vm.onTriageNext("user-1", "tok-1")
         assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM), vm.uiState.value.step)
 
+        vm.onTriageNext("user-1", "tok-1")
+        assertEquals(CertificateStep.Triage(TriageStep.COLOR_EXAM), vm.uiState.value.step)
+        val (first, second, third) = vm.uiState.value.colorPlates
+        val other = first.choices.first { it != first.answer }
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(first.id, other))
+        vm.onTriageNext("user-1", "tok-1")
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(second.id, NOT_VISIBLE))
+        vm.onTriageNext("user-1", "tok-1")
+        vm.onTriageEvent(TriageFormEvent.ColorVisionReadingChanged(third.id, third.answer))
         vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
         assertEquals(CertificateStep.Triage(TriageStep.ACUITY_EXAM), vm.uiState.value.step)
 
-        // The acuity step holds until the first line is answered, because the score is only
-        // meaningful once the holder has reported something they could read.
+        vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged("acuity_1", "F"))
         vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
         assertEquals(CertificateStep.Triage(TriageStep.ACUITY_EXAM), vm.uiState.value.step)
 
-        val firstLine = DEFAULT_ACUITY_LINES.first()
-        vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(firstLine.id, firstLine.answer))
-        vm.onTriageNext(userId = "user-1", accessToken = "tok-1")
+        DEFAULT_ACUITY_LINES.forEach { line ->
+            vm.onTriageEvent(TriageFormEvent.AcuityReadingChanged(line.id, NOT_VISIBLE))
+            vm.onTriageNext("user-1", "tok-1")
+        }
         assertEquals(CertificateStep.Triage(TriageStep.ASTIGMATISM_EXAM), vm.uiState.value.step)
 
         // The astigmatism step holds until the holder reports how the pattern looks.

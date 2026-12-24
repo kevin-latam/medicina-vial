@@ -4,6 +4,16 @@
 
 A Kotlin Multiplatform MVVM scaffold implementing **medicina.lat** (including its Vercel-deployed Wasm web app) and all six domains of the **GH-600 Agentic AI Systems** study guide. Reference study guide: [GH-600 Public Study Guide gist](https://gist.github.com/defconradio/e4941d7577cbd1e2a1b0ccf346515f74).
 
+## Vision triage (demo)
+
+The questionnaire records observations, not a diagnosis or fitness-to-drive decision. It requires a response, not a passing score. It does not request camera access.
+
+- **Color:** Three generated dot plates, one per palette, sampled from twelve. The encrypted local draft preserves plate IDs and choice order. These are not validated Ishihara plates.
+- **Near reading:** Five rows of decreasing text size at arm's length. Screen dimensions and viewing distance are not calibrated, so this cannot measure distance vision or produce a Snellen fraction.
+- **Radial pattern:** The user compares the lines with each eye and reports the less clear view. This is a single observation, not an astigmatism diagnosis.
+
+Only the existing vision summaries go into the reservation, not the individual numbers or typed letters. For future work, [WHOeyes](https://www.who.int/teams/noncommunicable-diseases/sensory-functions-disability-and-rehabilitation/whoeyes) and [Peek Acuity](https://peekvision.org/resources/research/validating-our-vision-test/) illustrate directional E responses. [Peek's calibration guide](https://peekvision.org/solutions/peek-acuity/peek-acuity-calibration/) explains why device-reported density alone is insufficient.
+
 ## GH-600 Domain Status
 
 | Domain | Status | Repository evidence |

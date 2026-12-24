@@ -1,72 +1,48 @@
 package lat.medicina.shared.domain.model
 
-/**
- * A line of the visual-acuity chart.
- *
- * Each line is a row of letters that get smaller as the chart goes down, the way a Snellen chart
- * works: a holder with myopia cannot resolve the smaller lines, so the smallest line they read
- * correctly is a rough screen of their distance acuity. [letterHeightSp] is the size the line is
- * rendered at, and [answer] is the string the holder has to type.
- */
+/** Uncalibrated near-reading exercise. Font scale and screen density vary between devices. */
 data class AcuityLine(
     val id: String,
     val answer: String,
     val letterHeightSp: Float,
     val sizeLabelEs: String = "",
-    val snellenEquiv: String = "",
 )
 
-/**
- * The acuity chart shown during triage, from the largest line to the smallest.
- *
- * The sizes step down in the ratio a Snellen chart uses (each line is half the height of the one
- * above it, doubled every few lines), so the smallest readable line is meaningful rather than
- * arbitrary. The chart is a screening aid on a phone screen, not a clinical refraction.
- */
+/** Largest to smallest. These font sizes have no clinical Snellen equivalent. */
 val DEFAULT_ACUITY_LINES: List<AcuityLine> = listOf(
     AcuityLine(
         id = "acuity_1",
         answer = "FELI",
         letterHeightSp = 48f,
         sizeLabelEs = "Letras muy grandes",
-        snellenEquiv = "20/100",
     ),
     AcuityLine(
         id = "acuity_2",
         answer = "ZOBA",
         letterHeightSp = 34f,
         sizeLabelEs = "Letras grandes",
-        snellenEquiv = "20/70",
     ),
     AcuityLine(
         id = "acuity_3",
         answer = "MITO",
         letterHeightSp = 24f,
         sizeLabelEs = "Letras medianas",
-        snellenEquiv = "20/50",
     ),
     AcuityLine(
         id = "acuity_4",
         answer = "CUBA",
         letterHeightSp = 17f,
         sizeLabelEs = "Letras pequeñas",
-        snellenEquiv = "20/40",
     ),
     AcuityLine(
         id = "acuity_5",
         answer = "NANO",
         letterHeightSp = 12f,
         sizeLabelEs = "Letras muy pequeñas",
-        snellenEquiv = "20/25",
     ),
 )
 
-/**
- * The smallest line a holder must read to pass the acuity screen.
- *
- * It corresponds to roughly 20/40 on a Snellen chart, which is the usual driving threshold for a
- * holder of a professional licence.
- */
+/** Legacy threshold for the demo's acuity_pass field, not a driving standard. */
 const val ACUITY_PASS_LINE_INDEX = 3
 
 /**
@@ -91,9 +67,9 @@ enum class AstigmatismPattern(val id: String, val labelEs: String) {
 
 /** What the holder reports when looking at the astigmatism pattern. */
 enum class AstigmatismAnswer(val id: String, val labelEs: String) {
-    SHARP("sharp", "Se ve nítido"),
-    DISTORTED("distorted", "Se ve borroso o deformado"),
-    VERY_DISTORTED("very_distorted", "Se ve muy deformado"),
+    SHARP("sharp", "Todas las líneas se ven nítidas"),
+    DISTORTED("distorted", "Algunas se ven borrosas o dobles"),
+    VERY_DISTORTED("very_distorted", "Me cuesta distinguir las líneas"),
     ;
 
     /** True when the report indicates an astigmatism symptom. */

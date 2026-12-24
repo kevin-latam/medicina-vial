@@ -6,11 +6,13 @@ import lat.medicina.shared.domain.model.BloodType
 import lat.medicina.shared.domain.model.CedulaPrefix
 import lat.medicina.shared.domain.model.CertificateEntitlement
 import lat.medicina.shared.domain.model.CertificateGrade
-import lat.medicina.shared.domain.model.DEFAULT_ACUITY_LINES
 import lat.medicina.shared.domain.model.HomeExamDelivery
+import lat.medicina.shared.domain.model.IshiharaPlate
 import lat.medicina.shared.domain.model.PaymentMethod
+import lat.medicina.shared.domain.model.PlateOrder
 import lat.medicina.shared.domain.model.ServicePricing
 import lat.medicina.shared.domain.model.TriageDraft
+import lat.medicina.shared.domain.model.drawColorPlates
 import lat.medicina.shared.domain.model.formatCedulaOrNull
 
 private const val DEFAULT_BIRTH_MONTH = 5
@@ -18,7 +20,7 @@ private const val DEFAULT_BIRTH_YEAR = 1983
 
 sealed interface CertificateStep {
     data object Loading : CertificateStep
-    data class Triage(val step: TriageStep) : CertificateStep
+    data class Triage(val step: TriageStep, val item: Int = 0) : CertificateStep
     data class CertificateList(val certificates: List<CertificateEntitlement>) : CertificateStep
     data class ProcessingPayment(val message: String) : CertificateStep
     data class ActiveTemporary(
@@ -59,20 +61,15 @@ sealed interface TriageFormEvent {
     data class PaymentMethodSelected(val method: PaymentMethod) : TriageFormEvent
 }
 
-/**
- * The screens of the triage questionnaire, in order.
- *
- * Each screen is one focused task: identity data, medical data, school grade, the colour-vision
- * exam and finally payment. Keeping them separate means a single screen only ever asks for one
- * kind of answer, which matters most for the interactive exam on step 4.
- */
+/** A single section can contain several individual plates or lines. */
 enum class TriageStep(val titleEs: String) {
     IDENTITY("Datos de identidad"),
     MEDICAL_DATA("Datos médicos"),
     GRADE("Grado de la licencia"),
-    COLOR_EXAM("Examen de visión de color"),
-    ACUITY_EXAM("Examen de agudeza visual"),
-    ASTIGMATISM_EXAM("Examen de astigmatismo"),
+    VISION_SETUP("Prepara la pantalla"),
+    COLOR_EXAM("Visión de color"),
+    ACUITY_EXAM("Visión de cerca"),
+    ASTIGMATISM_EXAM("Nitidez de las líneas"),
     PAYMENT("Pago"),
     ;
 
@@ -115,6 +112,7 @@ data class CertificateUiState(
     val bloodType: BloodType = BloodType.NONE,
     val usesGlasses: Boolean = false,
     val certificateGrade: CertificateGrade = CertificateGrade.GRADE_3,
+    val colorPlates: List<IshiharaPlate> = drawColorPlates(),
     val colorVisionReadings: Map<String, String> = emptyMap(),
     val acuityReadings: Map<String, String> = emptyMap(),
     val astigmatismAnswer: AstigmatismAnswer? = null,
@@ -153,36 +151,15 @@ internal fun CertificateUiState.isIdentityComplete(): Boolean =
 internal fun CertificateUiState.paymentReferenceProblem(): String? =
     if (paymentReference.trim().length < MIN_PAYMENT_REFERENCE_LENGTH) PAYMENT_REFERENCE_ERROR else null
 
-/**
- * Whether the holder may leave [step] for the next one.
- *
- * Only the steps that need something from the holder gate the button: identity and payment cannot
- * be left empty. The remaining steps carry a sensible default the holder may change, so blocking
- * them would only add friction. The navigation button and the ViewModel both read this, so the
- * button is only ever disabled when the ViewModel would genuinely refuse to advance.
- */
+/** Both navigation and the ViewModel require an observation, never a correct answer. */
 internal fun CertificateUiState.canProceedFrom(step: TriageStep): Boolean = when (step) {
     TriageStep.IDENTITY -> isIdentityComplete()
-    TriageStep.ACUITY_EXAM -> isAcuityComplete()
-    TriageStep.ASTIGMATISM_EXAM -> isAstigmatismComplete()
+    TriageStep.COLOR_EXAM -> currentPlate.accepts(colorVisionReadings[currentPlate.id])
+    TriageStep.ACUITY_EXAM -> currentLine.accepts(acuityReadings[currentLine.id])
+    TriageStep.ASTIGMATISM_EXAM -> astigmatismAnswer != null
     TriageStep.PAYMENT -> paymentReferenceProblem() == null
     else -> true
 }
-
-/**
- * Whether the holder has started the acuity chart.
- *
- * Only the first line is required. Answering a smaller line blank is a real observation — it means
- * the holder could not resolve it — so demanding an answer for every line would push them into
- * guessing and would make the score meaningless.
- */
-internal fun CertificateUiState.isAcuityComplete(): Boolean {
-    val firstLine = DEFAULT_ACUITY_LINES.firstOrNull() ?: return true
-    return !acuityReadings[firstLine.id].isNullOrBlank()
-}
-
-/** Whether the holder has reported how the astigmatism pattern looks. */
-internal fun CertificateUiState.isAstigmatismComplete(): Boolean = astigmatismAnswer != null
 
 /** Snapshot of the questionnaire answers, for durable storage on the device. */
 internal fun CertificateUiState.toTriageDraft(): TriageDraft = TriageDraft(
@@ -195,6 +172,7 @@ internal fun CertificateUiState.toTriageDraft(): TriageDraft = TriageDraft(
     bloodType = bloodType,
     usesGlasses = usesGlasses,
     certificateGrade = certificateGrade,
+    plateOrder = colorPlates.map { PlateOrder(it.id, it.choices) },
     colorVisionReadings = colorVisionReadings,
     acuityReadings = acuityReadings,
     astigmatismAnswer = astigmatismAnswer,
@@ -208,7 +186,7 @@ internal fun CertificateUiState.toTriageDraft(): TriageDraft = TriageDraft(
  * were, and reopening the questionnaire on the payment step without a live reservation would be
  * wrong.
  */
-internal fun CertificateUiState.mergeDraft(draft: TriageDraft): CertificateUiState = copy(
+internal fun CertificateUiState.mergeDraft(draft: TriageDraft): CertificateUiState = restorePlates(draft).copy(
     fullNameInput = draft.fullName,
     cedulaPrefix = draft.cedulaPrefix,
     cedulaDigitsInput = draft.cedulaDigits,
@@ -218,7 +196,6 @@ internal fun CertificateUiState.mergeDraft(draft: TriageDraft): CertificateUiSta
     bloodType = draft.bloodType,
     usesGlasses = draft.usesGlasses,
     certificateGrade = draft.certificateGrade,
-    colorVisionReadings = draft.colorVisionReadings,
-    acuityReadings = draft.acuityReadings,
+    acuityReadings = validLineReadings(draft.acuityReadings),
     astigmatismAnswer = draft.astigmatismAnswer,
 )
