@@ -39,6 +39,10 @@ interface AuthRepository {
         }
         return lastFailure
     }
+    /** Exchanges a Google ID token + nonce for a session via GoTrue's `id_token` grant. */
+    suspend fun signInWithGoogle(idToken: String, nonce: String): AuthResult =
+        AuthResult.Failure("Inicio de sesión con Google no soportado")
+
     suspend fun getUser(accessToken: String): AuthResult
     suspend fun signOut(accessToken: String) = Unit
     fun getOAuthLoginUrl(
