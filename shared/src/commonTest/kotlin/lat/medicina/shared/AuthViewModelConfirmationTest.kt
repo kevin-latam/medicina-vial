@@ -20,6 +20,8 @@ import lat.medicina.shared.domain.service.PkceCallback
 import lat.medicina.shared.domain.service.PkceChallenge
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
+import lat.medicina.shared.presentation.GoogleSignIn
+import lat.medicina.shared.presentation.GoogleSignInResult
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -74,6 +76,13 @@ class AuthViewModelConfirmationTest {
 
         var lastSignupChallenge: String? = null
         var exchanges = 0
+
+        var googleRequest: Pair<String, String>? = null
+
+        override suspend fun signInWithGoogle(idToken: String, nonce: String): AuthResult {
+            googleRequest = idToken to nonce
+            return signInResult
+        }
 
         override suspend fun exchangePkceCode(authCode: String, codeVerifier: String): AuthResult {
             exchanges++
@@ -286,6 +295,62 @@ class AuthViewModelConfirmationTest {
         assertEquals(0, repository.resendCalls)
         viewModel.signOut()
         advanceUntilIdle()
+    }
+
+    @Test
+    fun nativeGoogleTokenSkipsTheBrowserAndExchangesTheIdToken() = runTest(testDispatcher) {
+        val repository = FakeAuthRepository(
+            signInResult = AuthResult.Success(AuthSession("google-session", "", null)),
+        )
+        var launches = 0
+        val viewModel = AuthViewModel(repository, testPkce, storage) {
+            launches++
+            true
+        }
+        viewModel.launchOAuth(
+            AuthProvider.GOOGLE,
+            GoogleSignIn { GoogleSignInResult.Token("test-token", "test-nonce") },
+        )
+        advanceUntilIdle()
+        assertEquals("test-token" to "test-nonce", repository.googleRequest)
+        assertEquals(0, launches)
+        assertIs<AuthUiState.SignedIn>(viewModel.uiState.value)
+        viewModel.signOut()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun nativeGoogleCancellationReturnsToSignedOutWithoutOpeningTheBrowser() =
+        runTest(testDispatcher) {
+            var launches = 0
+            val viewModel = AuthViewModel(FakeAuthRepository(), testPkce, storage) {
+                launches++
+                true
+            }
+            viewModel.launchOAuth(
+                AuthProvider.GOOGLE,
+                GoogleSignIn { GoogleSignInResult.Cancelled },
+            )
+            advanceUntilIdle()
+            assertEquals(0, launches)
+            assertIs<AuthUiState.SignedOut>(viewModel.uiState.value)
+        }
+
+    @Test
+    fun nativeGoogleUnavailableFallsBackToTheBrowserPkceFlow() = runTest(testDispatcher) {
+        var launches = 0
+        val viewModel = AuthViewModel(FakeAuthRepository(), testPkce, storage) {
+            launches++
+            true
+        }
+        viewModel.launchOAuth(
+            AuthProvider.GOOGLE,
+            GoogleSignIn { GoogleSignInResult.Unavailable },
+        )
+        advanceUntilIdle()
+        assertEquals(1, launches)
+        assertIs<AuthUiState.Connecting>(viewModel.uiState.value)
+        viewModel.returnToForm()
     }
 
     @Test

@@ -7,6 +7,11 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
+
+val googleWebClientId = providers.gradleProperty("GOOGLE_ID").orElse(providers.environmentVariable("GOOGLE_ID")).orElse(providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.map { text ->
+    text.lineSequence().map { it.trim().removePrefix("export ") }.firstOrNull { it.substringBefore('=').trim() == "GOOGLE_ID" }?.substringAfter('=')?.trim()?.trim('"', '\'').orEmpty()
+}).orElse("").get().takeIf { it.matches(Regex("[0-9]+-[A-Za-z0-9_-]+[.]apps[.]googleusercontent[.]com")) }.orEmpty()
+
 android {
     compileSdk = 36
     namespace = "lat.medicina.androidApp"
@@ -17,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildTypes {
@@ -74,6 +80,11 @@ dependencies {
 
     // Dependency Injection (Koin Android)
     implementation(libs.koin.android)
+
+    // Native Google sign-in (Credential Manager + Google ID token)
+    implementation(libs.androidx.credentials.core)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.google.identity)
 
     // Logging
     implementation(libs.napier)

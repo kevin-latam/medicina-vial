@@ -69,6 +69,7 @@ import lat.medicina.shared.presentation.AuthViewModel
 import lat.medicina.shared.presentation.CertificateEffect
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.CertificateViewModel
+import lat.medicina.shared.presentation.LocalGoogleSignIn
 import lat.medicina.shared.presentation.VerifyCertificateUiState
 import lat.medicina.shared.presentation.VerifyCertificateViewModel
 import lat.medicina.shared.presentation.navigation.AppDestination
@@ -307,12 +308,13 @@ private fun AppContent(
                                 if (shouldShowAppFooter()) AppFooter()
                             }
                             if (showAuth) {
+                                val googleSignIn = LocalGoogleSignIn.current
                                 AuthScreen(
                                     authState = authState,
                                     actions = AuthActions(
                                         onSignIn = authViewModel::signIn,
                                         onSignUp = authViewModel::signUp,
-                                        onLaunchOAuth = authViewModel::launchOAuth,
+                                        onLaunchOAuth = { authViewModel.launchOAuth(it, googleSignIn) },
                                         onResend = authViewModel::resendConfirmationEmail,
                                         onReturn = authViewModel::returnToForm,
                                     ),
