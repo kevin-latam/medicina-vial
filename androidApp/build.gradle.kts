@@ -20,8 +20,8 @@ android {
         applicationId = "lat.medicina.androidApp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.0-alpha.3"
+        versionCode = 3
+        versionName = "0.1.0-alpha.4"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
