@@ -7,6 +7,10 @@
 
 **Demo only:** Use fictional data. The questionnaire does not diagnose conditions or assess fitness to drive.
 
+**APK:** `medicina-vial-release.apk`
+
+**SHA-256:** `1c29cd4375fb5a77a5aeec91fafce23eb4deb22d371fded078807957e7830d47`
+
 ## v0.1.0-alpha.3 - 2026-12-24
 
 - **Eliminar mis datos** now asks you to confirm the account email before permanently deleting your app account and associated personal data, including evaluations and delivery information. This does not delete your Google account.
