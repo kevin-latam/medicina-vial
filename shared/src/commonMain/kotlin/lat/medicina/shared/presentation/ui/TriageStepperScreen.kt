@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -36,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import lat.medicina.shared.presentation.CertificateUiState
 import lat.medicina.shared.presentation.TriageFormEvent
 import lat.medicina.shared.presentation.TriageStep
+import lat.medicina.shared.presentation.itemCount
 import lat.medicina.shared.presentation.ui.theme.BabyBlue
 import lat.medicina.shared.presentation.ui.theme.HeroCream
 import lat.medicina.shared.presentation.ui.theme.HeroInk
+import lat.medicina.shared.presentation.visionIndex
 
 /**
  * Shell of the triage questionnaire.
@@ -72,14 +75,14 @@ fun TriageStepperScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(key(uiState.step) { rememberScrollState() })
                 .padding(vertical = TriageFormMetrics.SECTION_SPACING_DP.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SelectionContainer {
                 TriageFormGrid { widthModifier ->
                     Column(modifier = widthModifier) {
-                        StepIndicator(step = step)
+                        StepIndicator(step, uiState.visionIndex)
                         Spacer(modifier = Modifier.height(TriageFormMetrics.SECTION_SPACING_DP.dp))
                         TriageStepCard(step = step, uiState = uiState, onEvent = onEvent)
                     }
@@ -137,26 +140,39 @@ internal fun TriageFormGrid(
 
 @Suppress("FunctionNaming")
 @Composable
-private fun StepIndicator(step: TriageStep) {
+private fun StepIndicator(step: TriageStep, item: Int) {
     val stepNumber = step.ordinal + 1
     val totalSteps = TriageStep.entries.size
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "PASO $stepNumber DE $totalSteps",
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = HeroCream,
-        )
+        val detail = when (step) {
+            TriageStep.COLOR_EXAM -> "LÁMINA"
+            TriageStep.ACUITY_EXAM -> "LÍNEA"
+            else -> null
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            StepLabel("PASO $stepNumber DE $totalSteps")
+            if (detail != null) StepLabel("$detail ${item + 1} DE ${step.itemCount}")
+        }
         Spacer(modifier = Modifier.height(6.dp))
         LinearProgressIndicator(
-            progress = { stepNumber.toFloat() / totalSteps.toFloat() },
+            progress = { (step.ordinal + (item + 1f) / step.itemCount) / totalSteps },
             modifier = Modifier.fillMaxWidth().height(4.dp),
             color = HeroInk,
             trackColor = HeroCream.copy(alpha = 0.45f),
         )
-        Spacer(modifier = Modifier.height(TriageFormMetrics.SECTION_SPACING_DP.dp))
     }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun StepLabel(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+        color = HeroInk,
+    )
 }
 
 @Suppress("FunctionNaming")
@@ -186,6 +202,7 @@ private fun TriageStepCard(
                 TriageStep.IDENTITY -> IdentityStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.MEDICAL_DATA -> MedicalDataStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.GRADE -> GradeStepContent(uiState = uiState, onEvent = onEvent)
+                TriageStep.VISION_SETUP -> VisionSetup()
                 TriageStep.COLOR_EXAM -> ColorVisionStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.ACUITY_EXAM -> AcuityStepContent(uiState = uiState, onEvent = onEvent)
                 TriageStep.ASTIGMATISM_EXAM -> AstigmatismStepContent(uiState = uiState, onEvent = onEvent)
@@ -239,7 +256,11 @@ private fun TriageStepFooter(
                     modifier = Modifier.weight(1f).height(TriageFormMetrics.BUTTON_HEIGHT_DP.dp),
                 ) {
                     Text(
-                        text = if (step.isLast) "Pagar" else "Siguiente",
+                        text = when (step) {
+                            TriageStep.VISION_SETUP -> "Empezar"
+                            TriageStep.PAYMENT -> "Pagar"
+                            else -> "Siguiente"
+                        },
                         fontWeight = FontWeight.Bold,
                     )
                 }

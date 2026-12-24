@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import lat.medicina.shared.domain.model.IshiharaPlate
 import kotlin.random.Random
 
@@ -43,14 +44,17 @@ private val PlatePalettes = listOf(
 )
 
 private const val PLATE_ASPECT = 1f
-private const val DOT_GRID = 26
-private const val DOT_RADIUS_FRACTION = 0.46f
-private const val JITTER_FRACTION = 0.3f
+private const val DOT_GRID = 34
+private const val DOT_RADIUS_FRACTION = 0.32f
+private const val RADIUS_VARIATION = 0.16f
+private const val TINT_VARIATION = 0.22f
+private const val JITTER_FRACTION = 0.24f
 private const val JITTER_CENTER = 0.5f
 private const val CELL_CENTER = 0.5f
 private const val GLYPH_WIDTH = 5
 private const val GLYPH_HEIGHT = 7
 private const val GLYPH_GAP = 2
+private const val GLYPH_SCALE = 2
 
 /**
  * Renders a pseudoisochromatic (Ishihara-style) plate: a field of coloured dots with a number
@@ -67,7 +71,7 @@ fun IshiharaPlateCanvas(
     modifier: Modifier = Modifier,
 ) {
     val mask = remember(plate.answer) { buildFigureMask(plate.answer) }
-    val palette = remember(plate.id) { PlatePalettes[paletteIndexOf(plate.id)] }
+    val palette = PlatePalettes[plate.paletteIndex]
     val seed = remember(plate.id) { plate.id.hashCode() }
 
     Canvas(
@@ -76,32 +80,25 @@ fun IshiharaPlateCanvas(
             .aspectRatio(PLATE_ASPECT),
     ) {
         val cell = size.width / DOT_GRID
-        val radius = cell * DOT_RADIUS_FRACTION
         val random = Random(seed)
 
         for (row in 0 until DOT_GRID) {
             for (column in 0 until DOT_GRID) {
                 val jitterX = (random.nextFloat() - JITTER_CENTER) * cell * JITTER_FRACTION
                 val jitterY = (random.nextFloat() - JITTER_CENTER) * cell * JITTER_FRACTION
-                val center = Offset(
+                val point = Offset(
                     x = column * cell + cell * CELL_CENTER + jitterX,
                     y = row * cell + cell * CELL_CENTER + jitterY,
                 )
-                val isFigure = mask[row][column]
-                drawCircle(
-                    color = if (isFigure) palette.figureColor else palette.backgroundColor,
-                    radius = radius,
-                    center = center,
-                )
+                val radius = cell * (DOT_RADIUS_FRACTION + random.nextFloat() * RADIUS_VARIATION)
+                if ((point - center).getDistance() + radius <= center.x) {
+                    val base = if (mask[row][column]) palette.figureColor else palette.backgroundColor
+                    val tint = if (random.nextBoolean()) Color.White else Color.Black
+                    drawCircle(lerp(base, tint, random.nextFloat() * TINT_VARIATION), radius, point)
+                }
             }
         }
     }
-}
-
-/** Index of the palette for [plateId]; always in range, including for a hash code of Int.MIN_VALUE. */
-private fun paletteIndexOf(plateId: String): Int {
-    val raw = plateId.hashCode() % PlatePalettes.size
-    return if (raw < 0) raw + PlatePalettes.size else raw
 }
 
 /**
@@ -112,29 +109,17 @@ private fun paletteIndexOf(plateId: String): Int {
  * legible once the dots are scattered over it.
  */
 private fun buildFigureMask(answer: String): List<List<Boolean>> {
-    val mask = MutableList(DOT_GRID) { MutableList(DOT_GRID) { false } }
     val glyphs = answer.mapNotNull { DigitGlyph.of(it) }
-    if (glyphs.isEmpty()) return mask
-
-    val figures = glyphs.size
-    val glyphSpan = figures * GLYPH_WIDTH + (figures - 1) * GLYPH_GAP
-    val startColumn = ((DOT_GRID - glyphSpan) / 2).coerceAtLeast(0)
-    val startRow = ((DOT_GRID - GLYPH_HEIGHT) / 2).coerceAtLeast(0)
-
-    glyphs.forEachIndexed { index, glyph ->
-        val offsetColumn = startColumn + index * (GLYPH_WIDTH + GLYPH_GAP)
-        glyph.rows.forEachIndexed { rowIndex, row ->
-            row.forEachIndexed { columnIndex, filled ->
-                if (!filled) return@forEachIndexed
-                val targetRow = startRow + rowIndex
-                val targetColumn = offsetColumn + columnIndex
-                if (targetRow in 0 until DOT_GRID && targetColumn in 0 until DOT_GRID) {
-                    mask[targetRow][targetColumn] = true
-                }
-            }
+    val stride = GLYPH_WIDTH + GLYPH_GAP
+    val startColumn = (DOT_GRID - (glyphs.size * stride - GLYPH_GAP) * GLYPH_SCALE) / 2
+    val startRow = (DOT_GRID - GLYPH_HEIGHT * GLYPH_SCALE) / 2
+    return List(DOT_GRID) { row ->
+        val y = (row - startRow).floorDiv(GLYPH_SCALE)
+        List(DOT_GRID) { column ->
+            val x = (column - startColumn).floorDiv(GLYPH_SCALE)
+            glyphs.getOrNull(x.floorDiv(stride))?.rows?.getOrNull(y)?.getOrNull(x % stride) == true
         }
     }
-    return mask
 }
 
 /** A 5x7 pixel glyph for the digits the plates use. */

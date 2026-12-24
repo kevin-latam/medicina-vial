@@ -26,6 +26,7 @@ import lat.medicina.shared.domain.model.HomeExamDelivery
 import lat.medicina.shared.domain.model.CertificateGrade
 import lat.medicina.shared.domain.model.TriageDraft
 import lat.medicina.shared.domain.model.TriageRequest
+import lat.medicina.shared.domain.model.drawColorPlates
 import lat.medicina.shared.domain.model.formatCedulaOrNull
 import lat.medicina.shared.domain.model.passedAcuityScreening
 import lat.medicina.shared.domain.model.scoreAcuity
@@ -80,6 +81,7 @@ class CertificateViewModel(
         loadJob?.cancel()
         restoreJob?.cancel()
         draftUserId = userId
+        val plates = drawColorPlates()
         _uiState.update {
             it.copy(
                 step = CertificateStep.Triage(TriageStep.IDENTITY),
@@ -87,6 +89,7 @@ class CertificateViewModel(
                 cedulaError = null,
                 fullNameInput = "",
                 cedulaDigitsInput = "",
+                colorPlates = plates,
                 colorVisionReadings = emptyMap(),
                 acuityReadings = emptyMap(),
                 astigmatismAnswer = null,
@@ -273,24 +276,25 @@ class CertificateViewModel(
     /** Advances to the next step of the questionnaire, validating the current one first. */
     fun onTriageNext(userId: String?, accessToken: String?) {
         val state = _uiState.value
-        val step = state.currentTriageStep() ?: return
+        val page = state.step as? CertificateStep.Triage ?: return
+        val step = page.step
         if (!validateStep(state, step)) return
         if (step.isLast) {
             onSubmitTriage(userId = userId, accessToken = accessToken)
         } else {
-            _uiState.update { it.copy(step = CertificateStep.Triage(step.next())) }
+            _uiState.update { it.copy(step = page.forward()) }
         }
     }
 
     /** Goes back one step; on the first step it leaves the questionnaire. */
     fun onTriageBack(onExit: () -> Unit) {
         val state = _uiState.value
-        val step = state.currentTriageStep() ?: return
-        if (step.ordinal == 0) {
+        val page = state.step as? CertificateStep.Triage ?: return
+        if (page.step == TriageStep.IDENTITY) {
             onExit()
             return
         }
-        _uiState.update { it.copy(step = CertificateStep.Triage(step.previous())) }
+        _uiState.update { it.copy(step = page.backward()) }
     }
 
     /**
@@ -329,11 +333,7 @@ class CertificateViewModel(
             }
             problem == null
         }
-        // The exams have no text field to mark, so an unanswered exam simply holds the step. The
-        // screen already disables the button for the same reason, which is what the holder sees.
-        TriageStep.ACUITY_EXAM -> state.isAcuityComplete()
-        TriageStep.ASTIGMATISM_EXAM -> state.isAstigmatismComplete()
-        else -> true
+        else -> state.canProceedFrom(step)
     }
 
     /**
@@ -353,6 +353,10 @@ class CertificateViewModel(
         }
 
         val state = _uiState.value
+        if (!state.hasCompleteVisionExam()) {
+            _uiState.update { it.copy(step = CertificateStep.Triage(TriageStep.COLOR_EXAM)) }
+            return
+        }
         val trimmedName = state.fullNameInput.trim()
         val formattedCedula = requireNotNull(
             formatCedulaOrNull(state.cedulaPrefix, state.cedulaDigitsInput),
@@ -375,7 +379,7 @@ class CertificateViewModel(
                 put("certificate_grade", state.certificateGrade.number.toString())
                 put("payment_reference", state.paymentReference.trim())
                 put("payment_method", state.paymentMethod.name)
-                put("color_vision_score", scoreColorVision(state.colorVisionReadings).toString())
+                put("color_vision_score", scoreColorVision(state.colorVisionReadings, state.colorPlates).toString())
                 put("acuity_score", scoreAcuity(state.acuityReadings).toString())
                 put("acuity_pass", if (passedAcuityScreening(state.acuityReadings)) "SI" else "NO")
                 put("astigmatism_answer", state.astigmatismAnswer?.id.orEmpty())

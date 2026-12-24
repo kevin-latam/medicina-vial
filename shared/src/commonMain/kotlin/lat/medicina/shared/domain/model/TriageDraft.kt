@@ -22,6 +22,7 @@ data class TriageDraft(
     val colorVisionReadings: Map<String, String> = emptyMap(),
     val acuityReadings: Map<String, String> = emptyMap(),
     val astigmatismAnswer: AstigmatismAnswer? = null,
+    val plateOrder: List<PlateOrder> = emptyList(),
 ) {
     /** True when the holder has not entered anything worth keeping. */
     val isEmpty: Boolean
