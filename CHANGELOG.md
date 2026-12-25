@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-alpha.4 - 2026-12-24
 
 - When the server rejects a saved session (401/403), the app now asks you to sign in again instead of reporting an account switch failure. Temporary verification errors leave saved accounts intact.
+- Android build `3` targets API 36 and supports Android 7.0 or later.
+
+**Demo only:** Use fictional data. The questionnaire does not diagnose conditions or assess fitness to drive.
+
+**APK:** `medicina-vial-release.apk`
+
+**SHA-256:** `1c29cd4375fb5a77a5aeec91fafce23eb4deb22d371fded078807957e7830d47`
 
 ## v0.1.0-alpha.3 - 2026-12-24
 
