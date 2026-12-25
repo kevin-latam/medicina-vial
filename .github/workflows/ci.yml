@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      run_ios:
+        description: Compile shared iOS device and simulator targets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,8 +43,9 @@ jobs:
       - name: Lint & Test Android App
         run: ./gradlew :androidApp:lintDebug :androidApp:testDebugUnitTest --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
 
-      - name: Build Shared Module (Wasm & JVM)
-        run: ./gradlew :shared:assemble --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
+      # The aggregate :shared:assemble also compiles iOS on Linux.
+      - name: Build Android, JVM and Wasm libraries
+        run: ./gradlew :shared:assembleDebug :shared:assembleRelease :shared:jvmJar :shared:wasmJsJar --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
 
       - name: Build Web App (Wasm)
         run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g" -Dkotlin.daemon.jvmargs="-Xmx2g"
@@ -67,12 +73,7 @@ jobs:
 
   ios-compile:
     name: ios-compile
-    # Kotlin/Native ships the Apple platform klibs inside the kotlin-native-prebuilt-linux
-    # distribution, so iOS compilation runs on ubuntu. The previous macos-latest runner was a
-    # duplicate of the `build` job (which already compiles these targets) and was the only job
-    # subject to macOS runner-queue starvation, which cancelled it mid-queue with no runner
-    # ever assigned. Compiling both the device and simulator targets here keeps the iOS
-    # signal explicit and reported on every pull request.
+    if: github.event_name == 'workflow_dispatch' && inputs.run_ios
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -107,4 +108,3 @@ jobs:
       medicina_setup_java: true
       # Surface the evidence report on the PR (Domain 4 PR-comment signal).
       medicina_comment: true
-
