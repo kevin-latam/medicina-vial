@@ -176,7 +176,9 @@ private fun placeFunctionPatterns(
     stampFinder(modules, isFunction, 0, 0)
     stampFinder(modules, isFunction, 0, size - FINDER_SIZE)
     stampFinder(modules, isFunction, size - FINDER_SIZE, 0)
-    for (i in 0 until size) {
+    // Keep the timing lines between the finder patterns and their white separators.
+    val timingStart = FINDER_SIZE + 1
+    for (i in timingStart until (size - timingStart)) {
         setFunction(modules, isFunction, TIMING_LINE, i, i % 2 == 0)
         setFunction(modules, isFunction, i, TIMING_LINE, i % 2 == 0)
     }
