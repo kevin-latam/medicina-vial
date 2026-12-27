@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,9 +13,86 @@
             padding: 0;
             overflow: hidden;
         }
+        #startup {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            overflow: auto;
+            display: flex;
+            padding: 24px;
+            background: #1b668d;
+            color: #f2ecce;
+            font-family: Verdana, sans-serif;
+        }
+        #startup > div {
+            margin: auto;
+            max-width: 30rem;
+        }
+        #startup strong {
+            text-transform: uppercase;
+            letter-spacing: 0.35em;
+            font-size: 0.8rem;
+        }
+        #startup h1 {
+            font-family: Georgia, serif;
+            font-size: 2rem;
+            font-weight: bold;
+            margin: 0.5rem 0;
+        }
+        #startup p {
+            font-size: 1rem;
+            line-height: 1.55;
+        }
+        #startup button {
+            color: #f2ecce;
+            background: transparent;
+            border: 2px solid #f2ecce;
+            border-radius: 10px;
+            padding: 12px 24px;
+            min-height: 48px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
     </style>
-    <script type="application/javascript" src="composeApp.js"></script>
 </head>
 <body>
+<div id="startup" role="status" aria-live="polite"><div>
+<strong>Medicina Vial</strong>
+<h1 id="headline">Cargando…</h1>
+<p id="detail"></p>
+<noscript>Activa JavaScript y vuelve a cargar esta página.</noscript>
+<button type="button" hidden>Volver a intentar</button>
+</div></div>
+<script>
+(function () {
+    var startup = document.getElementById('startup');
+    var retry = startup.querySelector('button');
+    function message(title, detail) {
+        document.getElementById('headline').textContent = title;
+        document.getElementById('detail').textContent = detail;
+        retry.hidden = false;
+    }
+    retry.onclick = function () { window.location.reload(); };
+    // A module declaring an empty GC struct and an exception tag.
+    var probe = new Uint8Array([0,97,115,109,1,0,0,0,1,6,2,95,0,96,0,0,13,3,1,0,1]);
+    if (!window.WebAssembly || !WebAssembly.validate || !WebAssembly.validate(probe)) {
+        message('Este navegador no es compatible', 'La aplicación necesita funciones de WebAssembly que no están disponibles. Actualiza tu navegador. En iPhone o iPad, actualiza el sistema a la versión 18.2 o posterior y abre la página en Safari.');
+        return;
+    }
+    function failed() {
+        if (startup.parentNode) {
+            message('No se pudo iniciar la aplicación', 'Comprueba tu conexión y vuelve a intentarlo. Si el problema continúa, prueba con un navegador actualizado.');
+        }
+    }
+    var script = document.createElement('script');
+    script.src = 'composeApp.js';
+    script.onerror = failed;
+    window.setTimeout(failed, 45000);
+    document.body.appendChild(script);
+}());
+</script>
 </body>
 </html>
