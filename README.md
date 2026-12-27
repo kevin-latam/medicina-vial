@@ -18,6 +18,13 @@ The questionnaire records observations, not a diagnosis or fitness-to-drive deci
 
 Only the existing vision summaries go into the reservation, not the individual numbers or typed letters. For future work, [WHOeyes](https://www.who.int/teams/noncommunicable-diseases/sensory-functions-disability-and-rehabilitation/whoeyes) and [Peek Acuity](https://peekvision.org/resources/research/validating-our-vision-test/) illustrate directional E responses. [Peek's calibration guide](https://peekvision.org/solutions/peek-acuity/peek-acuity-calibration/) explains why device-reported density alone is insufficient.
 
+## CI triggers
+
+Android, JVM, Wasm, Agent Orchestration and Durable State Handoff run on
+pull requests. To compile the iOS device and simulator targets, select the
+branch under **Actions → CI → Run workflow** and check `run_ios`. This is
+a Linux cross-compile, not a simulator test or a signed iOS build.
+
 ## GH-600 Domain Status
 
 | Domain | Status | Repository evidence |
