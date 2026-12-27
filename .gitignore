@@ -75,6 +75,9 @@ supabase_logs.json
 *.bak
 *.orig
 *.txt
+!/composeApp/src/wasmJsMain/resources/robots.txt
+!/composeApp/src/wasmJsMain/resources/llms.txt
+!/composeApp/src/wasmJsMain/resources/llms-full.txt
 scp
 *.scp
 

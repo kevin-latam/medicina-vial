@@ -1,0 +1,5 @@
+# Public documentation is available to search engines and AI search agents.
+User-agent: *
+Allow: /
+
+Sitemap: https://medicina.lat/sitemap.xml

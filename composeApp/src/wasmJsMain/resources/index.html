@@ -3,7 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>medicina.lat · Demo</title>
+    <title>Medicina Vial | Demo de salud y visión para conductores</title>
+<meta name="description" content="Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.">
+<link rel="canonical" href="https://medicina.lat/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Medicina Vial">
+<meta property="og:title" content="Medicina Vial | Demo de salud y visión para conductores">
+<meta property="og:description" content="Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.">
+<meta property="og:url" content="https://medicina.lat/">
+<meta property="og:image" content="https://medicina.lat/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Medicina Vial | Demo de salud y visión para conductores">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Guía para asistentes de IA">
     <link rel="icon" type="image/png" href="favicon.png">
     <style>
         html, body {
@@ -56,15 +69,65 @@
             font-size: 1rem;
             cursor: pointer;
         }
+        #startup nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+        }
+        #startup a {
+            color: inherit;
+            text-underline-offset: 3px;
+        }
+        #startup h2 {
+            font-size: 1.1rem;
+            margin-top: 1.75rem;
+        }
     </style>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Medicina Vial",
+    "url": "https://medicina.lat/",
+    "description": "Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.",
+    "inLanguage": "es",
+    "about": {
+        "@type": "WebApplication",
+        "name": "Medicina Vial",
+        "url": "https://medicina.lat/",
+        "browserRequirements": "WebAssembly con WasmGC y manejo de excepciones",
+        "operatingSystem": "Web",
+        "image": "https://medicina.lat/social.png"
+    }
+}
+</script>
+<script>
+    // Fragments never reach the server. Keep private deep links out of search results.
+    if ((location.hash && location.hash !== '#home') || /[?&](code|access_token|refresh_token|token|t|error)=/i.test(location.search) || (location.pathname !== '/' && location.pathname !== '/index.html')) {
+        var robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex, nofollow, nosnippet';
+        document.head.appendChild(robots);
+    }
+</script>
 </head>
 <body>
-<div id="startup" role="status" aria-live="polite"><div>
-<strong>Medicina Vial</strong>
-<h1 id="headline">Cargando…</h1>
-<p id="detail"></p>
-<noscript>Activa JavaScript y vuelve a cargar esta página.</noscript>
-<button type="button" hidden>Volver a intentar</button>
+<div id="startup"><div>
+    <strong>Medicina Vial</strong>
+    <h1>Demo de salud y visión para conductores</h1>
+    <p>Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.</p>
+    <nav aria-label="Información pública">
+        <a href="/about.html">Sobre el proyecto</a>
+        <a href="/privacy.html">Privacidad</a>
+        <a href="/terms.html">Términos</a>
+        <a href="/delete-account.html">Eliminar mis datos</a>
+    </nav>
+    <div role="status" aria-live="polite" data-nosnippet>
+        <h2 id="headline">Cargando…</h2>
+        <p id="detail"></p>
+        <noscript>Activa JavaScript y vuelve a cargar esta página.</noscript>
+    </div>
+    <button type="button" hidden>Volver a intentar</button>
 </div></div>
 <script>
 (function () {
