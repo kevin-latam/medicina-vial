@@ -1,0 +1,16 @@
+# Medicina Vial
+
+> Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.
+
+## Documentación pública
+
+- [Inicio](https://medicina.lat/): Demo de salud y visión para conductores
+- [Información](https://medicina.lat/about.html): Qué puedes simular en Medicina Vial y por qué la demo no sustituye un examen médico ni acredita la aptitud para conducir.
+- [Privacidad](https://medicina.lat/privacy.html)
+- [Términos](https://medicina.lat/terms.html)
+- [Eliminar mis datos](https://medicina.lat/delete-account.html)
+
+## Optional
+
+- [Guía para agentes](https://medicina.lat/llms-full.txt)
+- [Código fuente](https://github.com/kevin-latam/medicina-vial)

@@ -1,0 +1,24 @@
+# Medicina Vial
+
+> Simula un cuestionario de salud y visión con datos ficticios. Esta demo no comercial no realiza triaje clínico, no diagnostica ni emite certificados oficiales.
+
+## ¿El certificado tiene validez oficial?
+
+No. La reserva y el certificado son simulaciones. La demo no acredita aptitud para conducir ni sustituye una consulta médica.
+
+## ¿Qué datos debo usar?
+
+Usa datos ficticios para el cuestionario. No introduzcas información clínica real ni envíes pagos reales.
+
+## Compatibilidad
+
+La aplicación web necesita JavaScript y WebAssembly con WasmGC y manejo de excepciones. En iPhone y iPad se recomienda Safari con el sistema 18.2 o posterior. La información del proyecto y las páginas legales se pueden leer sin JavaScript.
+
+## Fuentes públicas
+
+- [Inicio](https://medicina.lat/)
+- [Información](https://medicina.lat/about.html)
+- [Privacidad](https://medicina.lat/privacy.html)
+- [Términos](https://medicina.lat/terms.html)
+- [Eliminar mis datos](https://medicina.lat/delete-account.html)
+- [Código fuente](https://github.com/kevin-latam/medicina-vial)
