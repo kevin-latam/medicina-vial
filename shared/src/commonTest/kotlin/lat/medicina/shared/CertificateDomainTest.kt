@@ -309,10 +309,14 @@ class CertificateDomainTest {
         val matrix = QrCodeEncoder.encode(url)
         assertTrue(matrix.size >= 41)
         assertEquals(matrix.size, matrix[0].size)
-        // Top-left finder pattern outer border & center
-        assertTrue(matrix[0][0])
-        assertTrue(matrix[3][3])
-        assertFalse(matrix[1][1])
+        val finder = listOf("1111111", "1000001", "1011101", "1011101", "1011101", "1000001", "1111111")
+        val far = matrix.size - finder.size
+        for ((top, left) in listOf(0 to 0, 0 to far, far to 0)) {
+            finder.forEachIndexed { row, expected ->
+                val actual = matrix[top + row].drop(left).take(finder.size).joinToString("") { if (it) "1" else "0" }
+                assertEquals(expected, actual, "Finder at ($top, $left), row $row")
+            }
+        }
     }
 
     @Test
