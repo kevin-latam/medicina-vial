@@ -27,6 +27,7 @@ expect suspend fun saveAccountSession(account: SavedAccount): AccountStoreState
 expect suspend fun removeSavedAccount(userId: String): AccountStoreState
 expect fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit
 expect fun pushBrowserHistoryState(route: String)
+expect fun replaceBrowserHistoryWithHome()
 expect fun addAuthCallbackListener(
     onAccountsChanged: () -> Unit,
     onError: (AuthCallbackError) -> Unit,

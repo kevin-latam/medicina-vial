@@ -35,7 +35,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) AndroidAuthBrowserBridge.handleCallbackUri(intent?.dataString)
 
-        val googleSignIn = AndroidGoogleSignIn(this)
+        // Debug signing keys need not be registered for native Google sign-in; use browser OAuth.
+        val googleSignIn = if (BuildConfig.DEBUG) null else AndroidGoogleSignIn(this)
         setContent {
             CompositionLocalProvider(LocalGoogleSignIn provides googleSignIn) {
                 Box(modifier = Modifier.fillMaxSize()) {

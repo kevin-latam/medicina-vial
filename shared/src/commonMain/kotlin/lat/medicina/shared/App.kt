@@ -62,7 +62,8 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
 import lat.medicina.shared.domain.service.addBrowserPopStateListener
 import lat.medicina.shared.domain.service.openExternalUrl
-import lat.medicina.shared.domain.service.pushBrowserHistoryState
+import lat.medicina.shared.presentation.navigation.goHome
+import lat.medicina.shared.presentation.navigation.openCertificate
 import lat.medicina.shared.domain.service.readInitialVerifyToken
 import lat.medicina.shared.presentation.AuthUiState
 import lat.medicina.shared.presentation.AuthViewModel
@@ -160,7 +161,11 @@ private fun AppContent(
     LaunchedEffect(authState) { showAuth = authState.dialogVisible(showAuth) }
     DisposableEffect(showAuth, authState, navController) {
         val removeListener = addBrowserPopStateListener {
-            if (showAuth) closeAuth() else navController.popBackStack()
+            if (showAuth) {
+                closeAuth()
+            } else if (navController.previousBackStackEntry != null) {
+                navController.popBackStack()
+            }
         }
         onDispose(removeListener)
     }
@@ -170,8 +175,7 @@ private fun AppContent(
             showAuth = true
         } else {
             certificateViewModel.onStartNewCertificate(activeUserId)
-            navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
-            pushBrowserHistoryState(AppDestination.Certificate.browserPath())
+            navController.openCertificate()
         }
     }
 
@@ -183,8 +187,7 @@ private fun AppContent(
                 userId = activeUserId,
                 accessToken = token,
             )
-            navController.navigate(AppDestination.Certificate) { launchSingleTop = true }
-            pushBrowserHistoryState(AppDestination.Certificate.browserPath())
+            navController.openCertificate()
         }
     }
 
@@ -201,7 +204,7 @@ private fun AppContent(
                             actions = AppDrawerActions(
                                 onGoHome = {
                                     scope.launch { drawerState.close() }
-                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                    navController.goHome()
                                 },
                                 onOpenCertificate = {
                                     scope.launch { drawerState.close() }
@@ -213,13 +216,13 @@ private fun AppContent(
                                 },
                                 onSwitchAccount = { userId ->
                                     scope.launch { drawerState.close() }
-                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                    navController.goHome()
                                     authViewModel.switchAccount(userId)
                                 },
                                 onSignOut = {
                                     scope.launch { drawerState.close() }
                                     authViewModel.signOut()
-                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                    navController.goHome()
                                 },
                                 onDeleteAllData = {
                                     scope.launch { drawerState.close() }
@@ -241,7 +244,7 @@ private fun AppContent(
                                 AppTopBar(
                                     accountEmail = session?.user?.email,
                                     onLogoClick = {
-                                        navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                        navController.goHome()
                                     },
                                     onOpenDrawer = { scope.launch { drawerState.open() } },
                                 )
@@ -263,7 +266,7 @@ private fun AppContent(
                                         onTriageBack = {
                                             certificateViewModel.onTriageBack(
                                                 onExit = {
-                                                    navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                                    navController.goHome()
                                                 },
                                             )
                                         },
@@ -299,7 +302,7 @@ private fun AppContent(
                                         },
                                         onRetry = certificateViewModel::onRetryFromError,
                                         onBackHome = {
-                                            navController.popBackStack<AppDestination.Home>(inclusive = false)
+                                            navController.goHome()
                                         },
                                     ),
                                     onOpenCertificateFlow = openNewCertificateFlow,
@@ -342,10 +345,7 @@ private fun AppContent(
                                                     deletingUserId
                                                 ) {
                                                     authViewModel.signOut()
-                                                    navController
-                                                        .popBackStack<AppDestination.Home>(
-                                                            inclusive = false,
-                                                        )
+                                                    navController.goHome()
                                                 }
                                             },
                                         )
@@ -570,13 +570,7 @@ private fun AppMainNavHost(
                     VerifyCertificateScreen(
                         uiState = verifyState,
                         onRetry = { currentOnVerify(route.token) },
-                        onGoHome = {
-                            navController.navigate(AppDestination.Home) {
-                                popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                            pushBrowserHistoryState(AppDestination.Home.browserPath())
-                        },
+                        onGoHome = { navController.goHome() },
                     )
                 }
             }

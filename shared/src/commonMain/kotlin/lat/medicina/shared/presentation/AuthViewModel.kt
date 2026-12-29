@@ -204,6 +204,10 @@ class AuthViewModel(
                         }
                         return@launch
                     }
+                    is GoogleSignInResult.Failure -> {
+                        _uiState.value = AuthUiState.Error(result.message)
+                        return@launch
+                    }
                     GoogleSignInResult.Unavailable -> Unit
                 }
             }
