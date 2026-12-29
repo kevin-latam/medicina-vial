@@ -257,6 +257,10 @@ actual fun pushBrowserHistoryState(route: String) {
     window.history.pushState(null, "", "#$route")
 }
 
+actual fun replaceBrowserHistoryWithHome() {
+    window.history.replaceState(null, "", "/")
+}
+
 actual fun addAuthCallbackListener(
     onAccountsChanged: () -> Unit,
     onError: (AuthCallbackError) -> Unit,

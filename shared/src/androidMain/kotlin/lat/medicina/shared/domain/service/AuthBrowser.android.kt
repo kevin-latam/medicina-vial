@@ -231,6 +231,7 @@ actual suspend fun removeSavedAccount(userId: String): AccountStoreState = updat
 actual fun addBrowserPopStateListener(onPopState: () -> Unit): () -> Unit = {}
 
 actual fun pushBrowserHistoryState(route: String) = Unit
+actual fun replaceBrowserHistoryWithHome() = Unit
 
 actual fun addAuthCallbackListener(
     onAccountsChanged: () -> Unit,

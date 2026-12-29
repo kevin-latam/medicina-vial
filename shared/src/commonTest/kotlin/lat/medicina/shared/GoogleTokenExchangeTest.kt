@@ -11,7 +11,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,6 +23,7 @@ import lat.medicina.shared.domain.model.AuthResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertFailsWith
 
 /**
  * Guards the native Google sign-in exchange: the ID token goes to GoTrue's `id_token` grant
@@ -124,5 +127,45 @@ class GoogleTokenExchangeTest {
             assertEquals(status != HttpStatusCode.ServiceUnavailable, message.contains("iniciar sesión"))
             client.close()
         }
+    }
+
+    @Test
+    fun rejectedGoogleSignInReportsFixedMessagesWithoutProviderDetails() = runTest {
+        val expectations = mapOf(
+            HttpStatusCode.BadRequest to "El servicio rechazó el acceso con Google. Vuelve a elegir tu cuenta.",
+            HttpStatusCode.Unauthorized to "El servicio rechazó el acceso con Google. Vuelve a elegir tu cuenta.",
+            HttpStatusCode.Forbidden to "El servicio rechazó el acceso con Google. Vuelve a elegir tu cuenta.",
+            HttpStatusCode.TooManyRequests to "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+            HttpStatusCode.ServiceUnavailable to "No se pudo iniciar sesión con Google",
+        )
+        for ((status, expected) in expectations) {
+            val client = capturingClient("""{"msg":"private"}""", status, mutableListOf())
+            val result = SupabaseAuthRepository(client, config).signInWithGoogle("fake-id-token", "fake-nonce")
+            val message = assertIs<AuthResult.Failure>(result).message
+            assertEquals(expected, message)
+            client.close()
+        }
+    }
+
+    @Test
+    fun googleSignInNetworkFailureReportsConnectionMessage() = runTest {
+        val client = HttpClient(MockEngine { throw IOException("private") }) {
+            install(ContentNegotiation) { json() }
+        }
+        val result = SupabaseAuthRepository(client, config).signInWithGoogle("fake-id-token", "fake-nonce")
+        val message = assertIs<AuthResult.Failure>(result).message
+        assertEquals("No se pudo conectar. Revisa tu conexión y vuelve a intentarlo.", message)
+        client.close()
+    }
+
+    @Test
+    fun googleSignInCancellationPropagates() = runTest {
+        val client = HttpClient(MockEngine { throw CancellationException("private") }) {
+            install(ContentNegotiation) { json() }
+        }
+        assertFailsWith<CancellationException> {
+            SupabaseAuthRepository(client, config).signInWithGoogle("fake-id-token", "fake-nonce")
+        }
+        client.close()
     }
 }

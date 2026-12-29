@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 sealed interface GoogleSignInResult {
     class Token(val idToken: String, val nonce: String) : GoogleSignInResult
     data object Cancelled : GoogleSignInResult
+    data class Failure(val message: String) : GoogleSignInResult
     data object Unavailable : GoogleSignInResult
 }
 

@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import lat.medicina.shared.domain.model.AuthConfig
@@ -200,7 +201,10 @@ class SupabaseAuthRepository(
     override suspend fun signInWithGoogle(idToken: String, nonce: String): AuthResult = when {
         !isConfigured() -> AuthResult.Failure("Supabase no está configurado")
         idToken.isBlank() || nonce.isBlank() -> AuthResult.Failure("Token de Google inválido")
-        else -> safeAuthCall("No se pudo iniciar sesión con Google") {
+        else -> safeAuthCall(
+            "No se pudo iniciar sesión con Google",
+            networkMessage = "No se pudo conectar. Revisa tu conexión y vuelve a intentarlo.",
+        ) {
             val httpResponse = client.post(
                 "${config.supabaseUrl.trimEnd('/')}/auth/v1/token?grant_type=id_token",
             ) {
@@ -209,7 +213,13 @@ class SupabaseAuthRepository(
                 setBody(GoogleTokenRequest(provider = "google", idToken = idToken, nonce = nonce))
             }
             if (!httpResponse.status.isSuccess()) {
-                AuthResult.Failure("No se pudo iniciar sesión con Google")
+                val reason = when (httpResponse.status) {
+                    HttpStatusCode.TooManyRequests -> "Demasiados intentos. Espera un momento y vuelve a intentarlo."
+                    HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden ->
+                        "El servicio rechazó el acceso con Google. Vuelve a elegir tu cuenta."
+                    else -> "No se pudo iniciar sesión con Google"
+                }
+                AuthResult.Failure(reason)
             } else {
                 toAuthResult(httpResponse.body<SupabaseAuthResponse>())
             }
@@ -271,11 +281,14 @@ class SupabaseAuthRepository(
 
     private suspend inline fun safeAuthCall(
         fallbackMessage: String,
+        networkMessage: String = fallbackMessage,
         block: () -> AuthResult,
     ): AuthResult = try {
         block()
     } catch (error: CancellationException) {
         throw error
+    } catch (_: IOException) {
+        AuthResult.Failure(networkMessage)
     } catch (_: Throwable) {
         AuthResult.Failure(fallbackMessage)
     }
